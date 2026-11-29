@@ -123,13 +123,13 @@ test("commit API and badge paths cannot query owning-package registry metadata o
     const tool = read(`tools/${name}.mjs`);
     const branch = tool.split('if (source === "commit") {')[1].split("} else")[0];
     assert.ok(branch, `${name}: commit mode must be explicit`);
-    assert.doesNotMatch(branch, /(?:run|spawn.sync)\("npm"|ls-remote|refs\/tags|--branch/);
+    assert.doesNotMatch(branch, /(?:run|spawnSync)\("npm"|ls-remote|refs\/tags|--branch/);
     assert.match(tool, /default: "release"/);
   }
   const builder = read("tools/build-release-api.mjs");
   const render = builder.split("  const released = JSON.parse")[1];
   assert.ok(render);
-  assert.doesNotMatch(render, /(?:run|spawn.sync)\("npm"|ls-remote|refs\/tags|--branch/);
+  assert.doesNotMatch(render, /(?:run|spawnSync)\("npm"|ls-remote|refs\/tags|--branch/);
   assert.match(builder, /"--no-hardlinks", "--no-tags", "--no-checkout", root, release/);
   assert.match(builder, /"checkout", "--quiet", "--detach", commit/);
   assert.match(render, /released.packageManager, "install", "--frozen-lockfile", "--ignore-scripts"/);
