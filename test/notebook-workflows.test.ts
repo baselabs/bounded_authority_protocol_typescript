@@ -72,7 +72,9 @@ test("publication resumes only an identical, nondeprecated release and reads its
   assert.equal(limit, 12);
   assert.ok(limit * 60 > deadline + 30, "the job limit must outlast the approval read-back deadline");
   const tag = step("Refuse a tagged version");
-  assert.match(tag, /ls-remote.*refs\/tags\/v\$\{version\}/);
+  assert.match(tag, /import \{releaseTagCandidates\} from '\.\/tools\/release-tag\.mjs'/);
+  assert.match(tag, /releaseTagCandidates\(version\)\.map\(tag => `refs\/tags\/\$\{tag\}`\)/);
+  assert.match(tag, /ls-remote', '--tags', '--refs', 'origin', \.\.\.refs/);
   assert.match(tag, /assert\.equal\(tags\.trim\(\), ''/);
   assert.doesNotMatch(tag, /already published|npm.*view/);
   const compare = step("Compare any served version with the inspected archive");

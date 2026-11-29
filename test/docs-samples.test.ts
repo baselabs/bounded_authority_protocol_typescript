@@ -14,6 +14,9 @@ import { authoredSamples, docFiles as discoverDocs, filesUnder, type Sample } fr
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const VERIFIER_SOURCE = join(REPO, "src", "index.ts");
 const VERIFIER_BUILT = join(REPO, "dist", "src", "index.js");
+// The "#crypto" type contract, as the package's "types" condition declares it, mapped to source so
+// a program rooted at src/index.ts sees one copy of each branded backend type.
+const SOURCE_CRYPTO = { "#crypto": [join(REPO, "src", "crypto", "backend.ts")] };
 const SIGNER_ENTRY = realpathSync(fileURLToPath(import.meta.resolve("@bounded-authority-protocol/signer")));
 const SIGNER_TYPES = SIGNER_ENTRY.replace(/\.js$/, ".d.ts");
 const SPECIFIERS: Record<string, { run: string; types: string }> = {
@@ -81,7 +84,7 @@ test("every docs sample typechecks under strict settings against the source", ()
       lib: ["lib.es2022.d.ts"],
       types: ["node"],
       typeRoots: [join(REPO, "node_modules", "@types")],
-      paths: Object.fromEntries(Object.entries(SPECIFIERS).map(([name, m]) => [name, [m.types]])),
+      paths: { ...SOURCE_CRYPTO, ...Object.fromEntries(Object.entries(SPECIFIERS).map(([name, m]) => [name, [m.types]])) },
     };
     const program = ts.createProgram(files, options);
     const diagnostics = ts.getPreEmitDiagnostics(program).map((d) => {
@@ -184,7 +187,7 @@ test("public prose uses sentences without spaced hyphen dashes", () => {
 test("docs/reference.md names every public export", () => {
   const program = ts.createProgram([VERIFIER_SOURCE], {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    noEmit: true, skipLibCheck: true, types: ["node"],
+    noEmit: true, skipLibCheck: true, types: ["node"], paths: SOURCE_CRYPTO,
     typeRoots: [join(REPO, "node_modules", "@types")],
   });
   const checker = program.getTypeChecker();
