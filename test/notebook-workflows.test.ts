@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { releaseTag, releaseTagCandidates } from "../tools/release-tag.mjs";
 
 const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const ci = read(".github/workflows/ci.yml");
 const publication = read(".github/workflows/publish.yml");
 const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
+
+test("release tags preserve the historical cutoff and reserve both spellings", () => {
+  assert.equal(releaseTag("2.1.0-rc.1"), "v2.1.0-rc.1");
+  assert.equal(releaseTag("2.1.0"), "v2.1.0");
+  assert.equal(releaseTag("2.1.1"), "baselabs_bounded_authority_protocol_verifier-v2.1.1");
+  assert.deepEqual(releaseTagCandidates("2.1.0"), ["v2.1.0", "baselabs_bounded_authority_protocol_verifier-v2.1.0"]);
+  assert.deepEqual(releaseTagCandidates("2.1.1"), ["v2.1.1", "baselabs_bounded_authority_protocol_verifier-v2.1.1"]);
+});
 
 test("qualification reaches only candidate owning-package journeys", () => {
   assert.ok(!ci.includes("notebooks-published") && !ci.includes(":published"));
@@ -115,6 +124,7 @@ test("the finishing run retains all consumer release assets, including while app
     assert.match(guide, /npm registry provenance/);
     assert.match(guide, /\[GitHub release\]\(https:\/\/github\.com\/baselabs\/[^)]+\/releases\)/);
     assert.match(guide, /`v<version>`/);
+    assert.match(guide, /`baselabs_bounded_authority_protocol_verifier-v<version>`/);
     assert.match(guide, /sha256sum --check SHA256SUMS/);
   }
 });

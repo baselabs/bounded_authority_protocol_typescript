@@ -100,7 +100,7 @@ test("the manifest declares the exports map, the imports conditions and no side 
     "./dist/src/crypto/*": null,
   });
   const crypto = (MANIFEST.imports as Record<string, Record<string, unknown>>)["#crypto"]!;
-  assert.deepEqual(Object.keys(crypto), ["bap-source", "bap-portable", "deno", "bun", "workerd", "worker", "node", "types", "default"]);
+  assert.deepEqual(Object.keys(crypto), ["bap-portable", "deno", "bun", "workerd", "worker", "node", "types", "default"]);
 });
 
 test("the tarball ships the built backends and integrator sources, with no library source", () => {
@@ -120,8 +120,7 @@ test("the tarball ships the built backends and integrator sources, with no libra
 });
 
 // The packed package.json must point only at packed files: every string target of "exports" and
-// "imports" (wildcard targets by their fixed prefix) is in the tarball. The repository's own
-// development condition (bap-source, targets in src/) is stripped at pack time (tools/pack-manifest.mjs).
+// "imports" (wildcard targets by their fixed prefix) is in the tarball.
 function targets(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") out.push(value);
   else if (value !== null && typeof value === "object") for (const v of Object.values(value)) targets(v, out);
@@ -140,8 +139,12 @@ test("pack check: every exports and imports target in the packed package.json is
     return ![...files].some((f) => f.startsWith(prefix));
   });
   assert.deepEqual(missing, []);
-  const crypto = (packed.imports as Record<string, Record<string, unknown>>)["#crypto"]!;
-  assert.deepEqual(Object.keys(crypto), ["bap-portable", "deno", "bun", "workerd", "worker", "node", "types", "default"]);
+});
+
+test("pack check: package.json matches the committed blob byte for byte", () => {
+  const committed = execFileSync("git", ["show", "HEAD:package.json"], { cwd: REPO });
+  const packed = execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { cwd: scratch });
+  assert.deepEqual(packed, committed);
 });
 
 const sha256 = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -203,9 +206,6 @@ for (const moduleResolution of ["NodeNext", "Bundler"] as const) {
 for (const [label, args, want] of [
   ["node (default conditions)", ["node", "main.mjs"], "node"],
   ["node --conditions=bap-portable", ["node", "--conditions=bap-portable", "main.mjs"], "portable"],
-  // A consumer build or tool that happens to set this repository's development condition still
-  // resolves the shipped backend: the packed manifest carries no bap-source branch.
-  ["node --conditions=bap-source", ["node", "--conditions=bap-source", "main.mjs"], "node"],
   ["node --conditions=workerd", ["node", "--conditions=workerd", "main.mjs"], "portable"],
   ["node --conditions=worker", ["node", "--conditions=worker", "main.mjs"], "portable"],
   ["deno", ["deno", "run", "--allow-read", "--allow-env", "main.mjs"], "portable"],

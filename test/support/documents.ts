@@ -53,7 +53,7 @@ export function authoredSamples(root: string): Sample[] {
 export function publicDeclarations(root: string): ts.Declaration[] {
   const path = join(root, "src/index.ts");
   const program = ts.createProgram([path], { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext, customConditions: ["bap-source"], noEmit: true, skipLibCheck: true });
+    moduleResolution: ts.ModuleResolutionKind.NodeNext, noEmit: true, skipLibCheck: true });
   const checker = program.getTypeChecker();
   const seen = new Set<ts.Symbol>(); const out: ts.Declaration[] = [];
   function walk(symbol: ts.Symbol): void {

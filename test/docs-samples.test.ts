@@ -1,5 +1,5 @@
-// CommonMark docs, complete recipe sources and public TSDoc examples are checked against both
-// source, then executed with real keys, requests and stores. Installed artifacts use test/reader.ts.
+// CommonMark docs, complete recipe sources and public TSDoc examples are checked against source,
+// then executed with real keys, requests and stores. Installed artifacts use test/reader.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -73,7 +73,6 @@ test("every docs sample typechecks under strict settings against the source", ()
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.NodeNext,
       moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      customConditions: ["bap-source"],
       strict: true,
       noUncheckedIndexedAccess: true,
       exactOptionalPropertyTypes: true,
@@ -185,7 +184,7 @@ test("public prose uses sentences without spaced hyphen dashes", () => {
 test("docs/reference.md names every public export", () => {
   const program = ts.createProgram([VERIFIER_SOURCE], {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    customConditions: ["bap-source"], noEmit: true, skipLibCheck: true, types: ["node"],
+    noEmit: true, skipLibCheck: true, types: ["node"],
     typeRoots: [join(REPO, "node_modules", "@types")],
   });
   const checker = program.getTypeChecker();
@@ -228,8 +227,8 @@ for (const sample of SAMPLES) {
       }
       assert.ok(existsSync(VERIFIER_BUILT), "dist/ is missing: run pnpm build first (pnpm test does)");
       writeFileSync(file, rewrite(sample.code, "built"));
-      // The parent's conditions (bap-portable under test:portable), minus bap-source.
-      const conditions = process.execArgv.filter((a) => a.startsWith("--conditions=") && a !== "--conditions=bap-source");
+      // Pass the parent's conditions without registering the source hook in the built-package run.
+      const conditions = process.execArgv.filter((a) => a.startsWith("--conditions="));
       const child = spawnSync(process.execPath, [...conditions, "--import", "tsx/esm", file], { cwd: REPO, encoding: "utf8" });
       assert.equal(child.status, 0, `${label(sample)} failed:\n${child.stderr}`);
     } finally {

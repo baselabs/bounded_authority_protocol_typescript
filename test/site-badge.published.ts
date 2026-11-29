@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { releaseTag } from "../tools/release-tag.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { name: string };
@@ -30,10 +31,11 @@ test("built site claims fail closed against the real npm latest, anywhere on any
     assert.equal(result.status, 0, result.output);
     const latest = /npm latest (\d+\.\d+\.\d+)/.exec(result.output)?.[1];
     assert.ok(latest, result.output);
-    writeFileSync(nested, `<header>released v${latest}</header><footer>${pkg.name}@${latest}.</footer>`);
+    writeFileSync(nested, `<header>${pkg.name} (released ${releaseTag(latest)})</header><footer>${pkg.name}@${latest}.</footer>`);
     result = run();
     assert.equal(result.status, 0, result.output);
     for (const claim of ["<li>npm 99.0.0</li>", "<header>v99.0.0</header>", "<footer>99.0.0</footer>",
+      `<header>${pkg.name} (released ${releaseTag("99.0.0")})</header>`,
       `<p>${pkg.name}@99.0.0</p>`, '<meta content="v99.0.0">', "<p>99.0.0-beta.1</p>", "<p>Version 99.0.0.</p>",
       `<aside>node_modules/.pnpm/${pkg.name.replace("/", "+")}@99.0.0/node_modules/sdk/index.d.ts</aside>`]) {
       writeFileSync(nested, claim);
@@ -54,7 +56,7 @@ test("built site claims fail closed against the real npm latest, anywhere on any
     writeFileSync(nested, "<p>API</p>");
     execFileSync("git", ["init", "-q", scratch]);
     execFileSync("git", ["-c", "user.name=badge-test", "-c", "user.email=badge-test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "fixture"], { cwd: scratch });
-    execFileSync("git", ["-c", "tag.gpgsign=false", "tag", "v99.0.0"], { cwd: scratch });
+    execFileSync("git", ["-c", "tag.gpgsign=false", "tag", releaseTag("99.0.0")], { cwd: scratch });
     writeFileSync(home, "<li>Development source</li><li>npm 99.0.0</li>");
     result = run();
     assert.equal(result.status, 1, result.output);

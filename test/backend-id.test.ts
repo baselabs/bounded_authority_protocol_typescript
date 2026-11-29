@@ -1,7 +1,6 @@
 // Every lane asserts which crypto backend it is exercising before it trusts a verdict (design M1).
-// On Node under the package's test conditions (bap-source) the backend is the node:crypto one, and
-// with bap-portable added (pnpm test:portable) it is the portable one; the Deno, Bun and browser lanes
-// assert "portable" on their own.
+// The Node source hook defaults to the node:crypto backend. With bap-portable (pnpm test:portable)
+// it selects the portable backend. Deno, Bun and browser lanes assert "portable" on their own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BACKEND_ID } from "../src/index.js";
@@ -15,4 +14,5 @@ const EXPECTED = portableFlag ? "portable" : "node";
 
 test(`BACKEND_ID is "${EXPECTED}" in this lane`, () => {
   assert.equal(BACKEND_ID, EXPECTED);
+  assert.equal(import.meta.resolve("#crypto"), new URL(`../src/crypto/${EXPECTED}.ts`, import.meta.url).href);
 });

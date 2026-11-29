@@ -86,9 +86,11 @@ jobs:
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';
           import {execFileSync} from 'node:child_process';
+          import {releaseTagCandidates} from './tools/release-tag.mjs';
           const {version} = JSON.parse(readFileSync('package.json', 'utf8'));
-          const tags = execFileSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/v${version}`, `refs/tags/v${version}^{}`], {encoding: 'utf8'});
-          assert.equal(tags.trim(), '', `v${version} is already tagged`);
+          const refs = releaseTagCandidates(version).map(tag => `refs/tags/${tag}`);
+          const tags = execFileSync('git', ['ls-remote', '--tags', '--refs', 'origin', ...refs], {encoding: 'utf8'});
+          assert.equal(tags.trim(), '', `${version} is already tagged`);
           JAVASCRIPT
       - name: Refuse a stale corpus before publication
         run: pnpm check:corpus:release

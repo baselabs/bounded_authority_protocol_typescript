@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { releaseTag } from "../tools/release-tag.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = process.env.BAP_SITE_SOURCE ?? "release";
@@ -14,9 +15,11 @@ test("published API uses the release's own TypeDoc without checkout TypeDoc or d
   const scratch = mkdtempSync(join(tmpdir(), "bap-release-api-test-"));
   try {
     mkdirSync(join(scratch, "tools"));
-    for (const path of ["package.json", "typedoc.json", "tools/build-release-api.mjs", "tools/build-docs.mjs", "tools/docs-plugin.mjs", "docs", "README.md", "usage-rules.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "LICENSE", "NOTICE"]) cpSync(join(root, path), join(scratch, path), { recursive: true });
+    for (const path of ["package.json", "typedoc.json", "tools/build-release-api.mjs", "tools/release-tag.mjs", "tools/build-docs.mjs", "tools/docs-plugin.mjs", "docs", "README.md", "usage-rules.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "LICENSE", "NOTICE"]) cpSync(join(root, path), join(scratch, path), { recursive: true });
     mkdirSync(join(scratch, "node_modules"));
-    symlinkSync(join(root, "node_modules/cross-spawn"), join(scratch, "node_modules/cross-spawn"), process.platform === "win32" ? "junction" : "dir");
+    for (const name of ["cross-spawn", "semver"]) {
+      symlinkSync(join(root, "node_modules", name), join(scratch, "node_modules", name), process.platform === "win32" ? "junction" : "dir");
+    }
     assert.equal(existsSync(join(scratch, "node_modules/typedoc")), false, "the checkout must not supply TypeDoc");
     mkdirSync(join(scratch, "src"));
     writeFileSync(join(scratch, "src/index.ts"), "/** Development only. */\nexport const unreleasedDocumentationProbe = 1;\n");
@@ -27,7 +30,7 @@ test("published API uses the release's own TypeDoc without checkout TypeDoc or d
     const release = JSON.parse(readFileSync(join(api, "release.json"), "utf8")) as { version: string; source: string; tag: string; commit: string };
     assert.equal(release.source, "release");
     assert.equal(JSON.parse(readFileSync(join(api, "documentation.json"), "utf8")).version, release.version);
-    assert.equal(release.tag, `v${release.version}`);
+    assert.equal(release.tag, releaseTag(release.version));
     assert.match(release.commit, /^[a-f0-9]{40}$/);
     assert.match(output, /Released API:/);
     const index = readFileSync(join(api, "index.html"), "utf8");
@@ -52,7 +55,9 @@ test("commit API uses committed files and its own TypeDoc without registry or ta
     execFileSync("git", ["clone", "--quiet", "--no-hardlinks", "--no-tags", "--no-checkout", root, checkout]);
     execFileSync("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", head], { cwd: checkout });
     mkdirSync(join(checkout, "node_modules"));
-    symlinkSync(join(root, "node_modules/cross-spawn"), join(checkout, "node_modules/cross-spawn"), process.platform === "win32" ? "junction" : "dir");
+    for (const name of ["cross-spawn", "semver"]) {
+      symlinkSync(join(root, "node_modules", name), join(checkout, "node_modules", name), process.platform === "win32" ? "junction" : "dir");
+    }
     assert.equal(existsSync(join(checkout, "node_modules/typedoc")), false, "the checkout must not supply TypeDoc");
     writeFileSync(join(checkout, "src/index.ts"), "/** Working tree only. */\nexport const uncommittedDocumentationProbe = 1;\n");
     writeFileSync(join(checkout, "src/untracked-probe.ts"), "/** Untracked only. */\nexport const untrackedDocumentationProbe = 1;\n");

@@ -1,7 +1,8 @@
 // The crypto backend contract: six functions and one constant. Type-only: this module emits an empty
 // .js, and its .d.ts is what the "#crypto" package import resolves to for every type checker. The two
 // implementations are ./node.ts (node:crypto) and ./portable.ts (@noble), selected by the package.json
-// "imports" conditions (bap-source, bap-portable, deno, bun, node, types, default).
+// "imports" conditions (bap-portable, deno, bun, workerd, worker, node, types, default). Node source
+// tests instead resolve the same import with a test-only hook.
 //
 // The profile modules (../ed25519.ts, ../es256.ts) own every protocol gate (widths, the strict Ed25519
 // rule S1, the P-256 point, range and low-S checks) and call a backend only after those gates pass. A

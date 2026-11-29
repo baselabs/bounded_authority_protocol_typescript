@@ -38,7 +38,7 @@ interface Bundle {
 async function loadPortableBundle(): Promise<Bundle> {
   const result = await build({
     stdin: {
-      contents: 'export { verifyStrict, acceptablePublicKey, torsionFree, importPublicKey, ed25519Verify } from "./src/ed25519.ts";',
+      contents: 'export { verifyStrict, acceptablePublicKey, torsionFree, importPublicKey, ed25519Verify } from "./dist/src/ed25519.js";',
       resolveDir: REPO,
       sourcefile: "portable-entry.ts",
       loader: "ts",
@@ -48,8 +48,7 @@ async function loadPortableBundle(): Promise<Bundle> {
     format: "esm",
     target: "es2022",
     platform: "browser",
-    // The source tree under the portable condition, as a browser bundler sees the package.
-    conditions: ["bap-source", "bap-portable"],
+    conditions: ["bap-portable"],
     logLevel: "silent",
   });
   const code = result.outputFiles[0]!.text;

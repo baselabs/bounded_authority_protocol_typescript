@@ -51,5 +51,6 @@ archive with provenance; approval on npmjs.com completes publication before infr
 Verify npm registry provenance for the installed package with `npm audit signatures`.
 Download `package.tgz` and `SHA256SUMS` from the corresponding
 [GitHub release](https://github.com/baselabs/bounded_authority_protocol_typescript/releases),
-named `v<version>`, and run `sha256sum --check SHA256SUMS` in their download directory.
+tagged `baselabs_bounded_authority_protocol_verifier-v<version>`. Releases through 2.1.0 use `v<version>`.
+Run `sha256sum --check SHA256SUMS` in the download directory.
 Infra creates that release only after comparing its archive with the npm registry bytes.

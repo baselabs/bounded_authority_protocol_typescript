@@ -2,6 +2,12 @@
 
 All notable changes to `@bounded-authority-protocol/verifier` are documented here.
 
+## Unreleased
+
+- Pack the committed `package.json` byte for byte.
+- Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
+  Releases through 2.1.0 keep their existing tags.
+
 ## [2.1.0] (2026-11-28)
 
 2.1.0 is a minor release. It adds ES256 content assertions, action approval, and holder custody

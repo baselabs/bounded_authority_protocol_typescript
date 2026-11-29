@@ -7,6 +7,7 @@ import spawn from "cross-spawn";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
+import { releaseTag } from "./release-tag.mjs";
 
 const { values, positionals } = parseArgs({
   options: { source: { type: "string", default: "release" } }, allowPositionals: true,
@@ -99,7 +100,7 @@ if (existsSync(releaseFile)) {
   if (source === "commit") {
     assert.equal(release.commit, commit);
     assert.equal(release.tag, undefined, "commit API must not claim a release tag");
-  } else assert.equal(release.tag, `v${release.version}`);
+  } else assert.equal(release.tag, releaseTag(release.version));
 }
 const documentation = join(site, "api/documentation.json");
 if (existsSync(documentation)) {

@@ -6,7 +6,7 @@
 //   node tools/readback.mjs <version> --sha256 <hex> [--commit <sha>] [--latest <version>]
 //
 //   --sha256  the tarball SHA-256 publish.yml inspected before staging
-//   --commit  the commit the release tag names (default: git rev-parse v<version>^{commit})
+//   --commit  the commit the local release tag names by default
 //   --latest  the version npm's `latest` tag must name (default: <version>)
 //
 // 1. registry: `npm view` names <version>, and `latest` is --latest;
@@ -26,6 +26,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseTag } from "./release-tag.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const NAME = "@bounded-authority-protocol/verifier";
@@ -50,7 +51,7 @@ export function parseArgs(argv) {
     options[flag.slice(2)] = value;
   }
   check(/^[0-9a-f]{64}$/.test(options.sha256 ?? ""), "--sha256 <64 hex digits> is required: the tarball hash the release run verified");
-  options.commit ??= run("git", ["rev-parse", `v${version}^{commit}`]).trim();
+  options.commit ??= run("git", ["rev-parse", `refs/tags/${releaseTag(version)}^{commit}`]).trim();
   check(/^[0-9a-f]{40}$/.test(options.commit), "--commit must be a 40-hex commit");
   return options;
 }

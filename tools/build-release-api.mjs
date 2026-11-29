@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { releaseTag } from "./release-tag.mjs";
 import { writeDocumentationMetadata } from "./build-docs.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -42,7 +43,7 @@ try {
   } else {
     version = run("npm", ["view", `${pkg.name}@latest`, "version", "--fetch-retries=1", "--fetch-timeout=20000"]);
     assert.match(version, /^\d+\.\d+\.\d+$/, "npm must identify a stable release; an outage fails closed");
-    tag = `v${version}`;
+    tag = releaseTag(version);
     run("git", ["-c", "advice.detachedHead=false", "clone", "--quiet", "--depth=1", "--single-branch", "--branch", tag, repository, release]);
     commit = run("git", ["rev-parse", "HEAD"], release);
     const refs = new Map(run("git", ["ls-remote", "--exit-code", "--tags", repository,
