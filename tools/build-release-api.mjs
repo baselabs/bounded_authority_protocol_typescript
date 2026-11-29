@@ -1,7 +1,7 @@
 // Render one API path from either the immutable npm-latest tag (Pages, the default)
 // or a clean export of HEAD (qualification, with no owning-package registry or tag lookup).
 import assert from "node:assert/strict";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -21,7 +21,7 @@ assert.ok(positionals.length <= 1, "expected at most one output directory");
 const out = resolve(positionals[0] ?? join(root, "site-dist/api"));
 const run = (command, args, cwd = root) => {
   // cross-spawn resolves Windows command shims and escapes arguments without shell: true.
-  const result = spawn.sync(command, args, {
+  const result = spawnSync(command, args, {
     cwd, encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"],
   });
   if (result.error) throw result.error;

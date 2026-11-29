@@ -1,6 +1,6 @@
 // One ordered site: the API, guides, source recipes and notebook transcripts share a release label.
 import assert from "node:assert/strict";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -65,7 +65,7 @@ export function buildDocumentation({ source = root, out = join(root, "build-docs
     options.readme = join(scratch, "README.md");
     const config = join(scratch, "typedoc.json");
     writeFileSync(config, JSON.stringify(options));
-    const result = spawn.sync(process.execPath, [join(root, "node_modules/typedoc/bin/typedoc"), "--options", config], {
+    const result = spawnSync(process.execPath, [join(root, "node_modules/typedoc/bin/typedoc"), "--options", config], {
       cwd: source, encoding: "utf8", timeout: 180_000,
     });
     if (result.error) throw result.error;

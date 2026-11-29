@@ -1,6 +1,6 @@
 // Pages and qualification render and check one site; only the API source changes.
 import assert from "node:assert/strict";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -20,7 +20,7 @@ const steps = [
 for (const step of steps) {
   const args = ["run", step];
   if (step === "docs:api:release" || step === "check:site") args.push(`--source=${source}`);
-  const result = spawn.sync("pnpm", args, {
+  const result = spawnSync("pnpm", args, {
     cwd: root, env: { ...process.env, BAP_SITE_SOURCE: source }, stdio: "inherit",
   });
   if (result.error) throw result.error;
