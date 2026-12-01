@@ -4,6 +4,9 @@ All notable changes to `@bounded-authority-protocol/verifier` are documented her
 
 ## Unreleased
 
+- Report a stage awaiting owner approval as job output `state=awaiting_approval` with its
+  SHA-512 instead of failing the publish run; `published-notebooks` runs only when npm serves the
+  inspected bytes.
 - Pack the committed `package.json` byte for byte.
 - Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
   Releases through 2.1.0 keep their existing tags.

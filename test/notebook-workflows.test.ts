@@ -99,7 +99,14 @@ test("publication resumes only an identical, nondeprecated release and reads its
   assert.match(readback, /assert release\.get\('dist', \{\}\)\.get\('integrity'\) == integrity/);
   assert.match(readback, /tarball\.scheme == 'https' and tarball\.netloc == 'registry\.npmjs\.org'/);
   assert.match(readback, /assert served == archive/);
-  assert.match(readback, /raise SystemExit\(f'::error::.*staged, awaiting owner approval/);
+  assert.match(readback, /id: readback/);
+  assert.match(readback, /state = 'served'\s+break/);
+  assert.match(readback, /else:\s+state = 'awaiting_approval'\s+print\(f'::notice::/);
+  assert.match(readback, /output\.write\(f'state=\{state\}\\nintegrity=\{integrity\}\\n'\)/);
+  assert.doesNotMatch(readback, /SystemExit/);
+  assert.match(upload, /^    outputs:\n(?:      #.*\n)*      state: \$\{\{ steps\.readback\.outputs\.state \}\}\n      integrity: \$\{\{ steps\.readback\.outputs\.integrity \}\}\n/m);
+  const notebooks = publication.split("\n  published-notebooks:\n")[1]!.split("\n    steps:\n")[0]!;
+  assert.match(notebooks, /&& needs\.publish\.outputs\.state == 'served'\n/);
   const order = ["Refuse a package name the registry has never had", "Refuse a tagged version",
     "Build the library and documentation", "Pack the package archive", "Inspect the exact package archive",
     "Verify the inspected archive checksum", "Read the package version",
