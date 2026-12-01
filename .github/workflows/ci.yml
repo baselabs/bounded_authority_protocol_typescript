@@ -404,7 +404,7 @@ jobs:
 
       - name: Refuse a different Playwright version
         run: |
-          expected="1.65.1"
+          expected="1.65.2"
           actual="$(node -p 'require("playwright/package.json").version')"
           test "$actual" = "$expected" || { echo "::error::Installed Playwright $actual differs from container image Playwright $expected; update the lockfile and image together"; exit 1; }
 
