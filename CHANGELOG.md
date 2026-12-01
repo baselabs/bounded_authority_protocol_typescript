@@ -21,7 +21,8 @@ acceptance time for the predecessor. Success returns the verified `predecessor` 
 facts. An invalid artifact or lineage link returns `{ ok: false }`.
 
 The signed succession corpus covers both artifact verifications and the lineage verdict. Mapped
-legacy cases retain their published verdict identities.
+legacy cases retain their published verdict identities. This release adopts the protocol 2.0.0
+conformance corpus.
 
 ## [2.1.0] (2026-11-28)
 

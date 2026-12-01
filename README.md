@@ -484,7 +484,7 @@ Promotion to main and publication require a released source pin.
 See [Corpus adoption](docs/guides/corpus-adoption.md) for the exact tree-digest encoding.
 
 <!-- corpus-source:start -->
-Candidate corpus: monorepo commit `848c30ce51f02e4f35fa9a40d1716219abb9c09b`.
+Pinned Hex corpus: [bounded_authority_protocol 2.0.0](https://hex.pm/packages/bounded_authority_protocol/2.0.0).
 
 | Corpus | Cases |
 |---|---|
