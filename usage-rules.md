@@ -19,7 +19,7 @@
 
 Candidate notebook and consumer journeys install this repository's package from the packed candidate.
 `publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `state=awaiting_approval` and
+archive. A stage still pending ends the run with job output `publication=staged` and
 its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
 The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
 A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand

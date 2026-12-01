@@ -4,7 +4,7 @@ All notable changes to `@bounded-authority-protocol/verifier` are documented her
 
 ## Unreleased
 
-- Report a stage awaiting owner approval as job output `state=awaiting_approval` with its
+- Report a stage awaiting owner approval as job output `publication=staged` with its
   SHA-512 instead of failing the publish run; `published-notebooks` runs only when npm serves the
   inspected bytes.
 - Pack the committed `package.json` byte for byte.

@@ -25,9 +25,9 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      # served: npm serves the inspected bytes. awaiting_approval: this run staged them and npm
-      # holds the stage for owner approval; approve it, then dispatch this commit again.
-      state: ${{ steps.readback.outputs.state }}
+      # served: npm serves the inspected bytes. staged: this run staged them and npm holds the
+      # stage for owner approval; approve it, then dispatch this commit again.
+      publication: ${{ steps.readback.outputs.publication }}
       integrity: ${{ steps.readback.outputs.integrity }}
     steps:
       - name: Refuse a ref outside the default branch
@@ -289,14 +289,14 @@ jobs:
                   served = response.read()
               assert served == archive, 'registry tarball differs from inspected archive'
               print(f'Read back exact inspected bytes for {name}@{version}; SHA-512 {integrity}')
-              state = 'served'
+              publication = 'served'
               break
           else:
-              state = 'awaiting_approval'
-              print(f'::notice::{name}@{version} staged by this run with SHA-512 {integrity}, awaiting owner '
+              publication = 'staged'
+              print(f'::notice title=Staged for approval::{name}@{version} staged by this run with SHA-512 {integrity}, awaiting owner '
                     'approval on npmjs.com. Approve the stage, then dispatch this commit again to read it back.')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'state={state}\nintegrity={integrity}\n')
+              output.write(f'publication={publication}\nintegrity={integrity}\n')
           PYTHON
       - name: Upload the inspected release assets
         if: ${{ !cancelled() && steps.inspect.outcome == 'success' }}
@@ -310,7 +310,7 @@ jobs:
           retention-days: 7
 
   published-notebooks:
-    if: contains(fromJSON('["corepay","palermo-git"]'), github.actor) && contains(fromJSON('["corepay","palermo-git"]'), github.triggering_actor) && needs.publish.outputs.state == 'served'
+    if: contains(fromJSON('["corepay","palermo-git"]'), github.actor) && contains(fromJSON('["corepay","palermo-git"]'), github.triggering_actor) && needs.publish.outputs.publication == 'served'
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 5 # 5-minute floor; green 1.6 min, run 44623496542.

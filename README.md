@@ -544,7 +544,7 @@ SHA-256. If npm already serves the version,
 its SHA-512 must match and it must not be deprecated; staging is skipped. Otherwise it stages
 the archive with `npm stage publish --provenance`. An existing pending stage is refused without
 replacement. The job reads back the exact archive bytes before succeeding; a stage still pending after ten
-minutes ends the run with job output `state=awaiting_approval`, not a failure. Qualification has already passed before landing; publication
+minutes ends the run with job output `publication=staged`, not a failure. Qualification has already passed before landing; publication
 does not rerun it or create a tag.
 
 The publication workflow publishes new versions of existing npm packages only and
@@ -643,7 +643,7 @@ and [IPR.md](IPR.md) for contributions and use of the name.
 
 Candidate notebook and consumer journeys install this repository's package from the packed candidate.
 `publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `state=awaiting_approval` and
+archive. A stage still pending ends the run with job output `publication=staged` and
 its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
 The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
 A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand
