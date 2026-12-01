@@ -46,7 +46,8 @@ test("one keyless job checks the exact published version after the upload", () =
   const upload = publication.split("\n  publish:\n")[1]!.split("\n  published-notebooks:\n")[0]!;
   const uploadIf = upload.match(/^    if: (.+)$/m)?.[1];
   assert.ok(uploadIf, "publish requires a job-level condition");
-  assert.equal(job.match(/^    if: (.+)$/m)?.[1], uploadIf, "post-upload condition must equal publish");
+  assert.equal(job.match(/^    if: (.+)$/m)?.[1], `${uploadIf} && needs.publish.outputs.publication == 'served'`,
+    "post-upload condition must equal publish and require the served publication");
   assert.match(job, /^    needs: publish$/m); assert.match(job, /runs-on: ubuntu-24\.04/);
   assert.match(job, /^    timeout-minutes: 5 # /m);
   assert.doesNotMatch(job, /environment:|secrets\.|id-token:|NODE_AUTH_TOKEN|NPM_TOKEN/);
