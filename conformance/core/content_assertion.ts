@@ -142,8 +142,7 @@ function main(source: CorpusSource): { summary: string[]; verdicts: VerdictEntry
     assert.equal(verdict(r.ok), c.expected.verdict, `${c.id}: content digest`);
     if (r.ok) assert.equal(encoded(r.value), c.expected.digest, `${c.id}: digest bytes`);
   }
-  const {legacy} = authenticatedCorpus(source);
-  const archived = legacy["attestation-profiles/content-assertion/v1"]!;
+  const archived = authenticatedCorpus(source).legacy["attestation-profiles/content-assertion/v1"]!;
   assert.deepEqual(Object.keys(archived).sort(), successors.filter(c => c.successor.facts_overrides !== undefined).map(c => c.id).sort());
   const side = (a: Artifact): [Uint8Array, ca.ExpectedContentAssertion] =>
     [strUtf8(a.compact), expected(a, boundsNew(a.bounds ?? {}))];
