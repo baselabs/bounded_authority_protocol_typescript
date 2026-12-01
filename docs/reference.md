@@ -831,6 +831,9 @@ Types:
 - `ContentAssertionFacts`: the producer fields plus `version: 1`, `attestorKeyFingerprint`,
   `digest` (SHA-256 of the compact), `verification: "signature_and_window"` and
   `trust: "not_evaluated"`. It follows the facts redaction rule ([Facts and decoded types](#facts-and-decoded-types)).
+- `Succession`: `{ predecessor: ContentAssertionFacts; successor: ContentAssertionFacts }`, the
+  facts of both compacts, each verified under its own expected context. `verifySuccessor`
+  returns it only when the lineage link holds.
 
 ```ts
 import assert from "node:assert/strict";
@@ -867,7 +870,7 @@ assert.deepEqual(contentAssertion.contentDigest(new Uint8Array(0)), { ok: false 
 decoded attributes and expected context described above, with a 65-byte uncompressed
 SEC1 key and ES256-specific verified facts. Their enumerable `suite: "es256"` field
 survives ordinary object copies and `structuredClone`. ES256 successor verification
-requires it on both facts. The Ed25519 profile retains its original field shape and
+requires it on both facts, and its `Succession` carries ES256 facts. The Ed25519 profile retains its original field shape and
 refuses facts that carry a suite field. Signing input kind is
 `content_assertion_es256`. Assembly enforces canonical raw, low-S signatures.
 Decode and assertion digest validate framing, and verification checks the signature equation.
