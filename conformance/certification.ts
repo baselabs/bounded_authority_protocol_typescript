@@ -6,6 +6,7 @@ import { hash64, hashHex, jcs, verdictDigest } from "./digest.js";
 export const SNAPSHOT = "priv/conformance";
 const paths = Object.values(catalogue).sort();
 const candidatePins: Readonly<Record<string, string>> = {
+  [catalogue["authenticated-operations"]]: "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",
   [catalogue["content-assertion-es256"]]: "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
   [catalogue["action-approval"]]: "U4S4aA-2dXNgaWxoicXWs7cG6HKO3Mrm3QxcRoqBmmQ",
   [catalogue["holder-custody-attestation"]]: "b59Jd5LcqLr3eEuj52ugUHcx54WZhuidhl9fiaBLz6o",

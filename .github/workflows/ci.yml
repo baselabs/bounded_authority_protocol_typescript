@@ -222,7 +222,7 @@ jobs:
         run: pnpm conformance:selector-float-zero
 
       - name: Candidate profile conformance
-        run: pnpm conformance:content-assertion-es256 && pnpm conformance:action-approval && pnpm conformance:holder-custody-attestation
+        run: pnpm conformance:content-assertion-es256 && pnpm conformance:authenticated-operations && pnpm conformance:action-approval && pnpm conformance:holder-custody-attestation
 
       - name: Unit + permissiveness under the portable backend (--conditions=bap-portable)
         run: pnpm test:portable

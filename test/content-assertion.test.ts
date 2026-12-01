@@ -5,7 +5,7 @@ import { inspect } from "node:util";
 import * as sdk from "../src/index.js";
 import { boundsNew, MAXIMUM_BOUNDS } from "../src/bounds.js";
 import { strUtf8, utf8Str } from "../src/json.js";
-import type { ContentAssertionProducer, ExpectedContentAssertion, ContentAssertionFacts } from "../src/content_assertion.js";
+import type { ContentAssertionProducer, ExpectedContentAssertion } from "../src/content_assertion.js";
 import type { Result } from "../src/error.js";
 
 const api = () => {
@@ -141,21 +141,22 @@ test("producer and assembly are closed under caller bounds and malformed inputs"
   assert.equal(f.ca.assertionDigest(strUtf8("invalid")).ok,false);
 });
 
-test("successors bind exact context/history; expired predecessors and changed signer remain usable", () => {
-  const f=fixture(); const old=value(f.ca.verifyAssertion(f.compact,f.expected)); const k2=key();
-  const p2={...f.producer,attestorKeyId:"assertor-2",jti:"urn:example:assertion:2",gen:2,prev:old.digest,iat:2100,nbf:2100,exp:3000,contentDigest:new Uint8Array(32).fill(11)};
-  const next=value(f.ca.verifyAssertion(f.sign(p2,k2.privateKey),{...f.expected,contentDigest:p2.contentDigest,now:2200,attestor:{keyId:p2.attestorKeyId,publicKey:k2.publicKey,validFrom:2050,validBefore:3100}}));
-  assert.deepEqual(f.ca.verifySuccessor(old,next,MAXIMUM_BOUNDS),{ok:true,value:undefined});
-  for(const changes of [{iss:"urn:other"},{aud:"urn:other"},{sub:"urn:other"},{profile:"urn:other"},
-    {profileDigest:new Uint8Array(32)},{gen:3},{prev:new Uint8Array(32).fill(9)},{iat:999,nbf:999},{jti:old.jti},
-    {trust:"evaluated"},{verification:"not_evaluated"},{digest:new Uint8Array(31)},{attestorKeyFingerprint:new Uint8Array(31)},
-    {version:2},{gen:1},{iat:NaN},{attestorKeyId:""}])
-    assert.equal(f.ca.verifySuccessor(old,{...next,...changes} as ContentAssertionFacts,MAXIMUM_BOUNDS).ok,false,JSON.stringify(changes));
-  // Control: plain copies of the facts (as stored and reconstructed) are accepted, so each refusal
-  // above is the change's.
-  assert.deepEqual(f.ca.verifySuccessor({...old},{...next},MAXIMUM_BOUNDS),{ok:true,value:undefined});
-  assert.equal(f.ca.verifySuccessor(value(f.ca.decodeAssertion(f.compact)) as unknown as ContentAssertionFacts,next,MAXIMUM_BOUNDS).ok,false);
-  assert.equal(f.ca.verifySuccessor(null as unknown as ContentAssertionFacts,next,MAXIMUM_BOUNDS).ok,false);
+test("successors authenticate both compacts at their own times with rotated keys", () => {
+  const f = fixture();
+  const old = value(f.ca.verifyAssertion(f.compact, f.expected));
+  const k2 = key();
+  const producer = {...f.producer, attestorKeyId:"assertor-2", jti:"urn:example:assertion:2", gen:2,
+    prev:old.digest, iat:2100, nbf:2100, exp:3000, contentDigest:new Uint8Array(32).fill(11)};
+  const nextCompact = f.sign(producer, k2.privateKey);
+  const nextExpected = {...f.expected, contentDigest:producer.contentDigest, now:2200,
+    attestor:{keyId:producer.attestorKeyId, publicKey:k2.publicKey, validFrom:2050, validBefore:3100}};
+  const pair = value(f.ca.verifySuccessor(f.compact, f.expected, nextCompact, nextExpected));
+  assert.deepEqual(pair.predecessor, old);
+  assert.deepEqual(pair.successor, value(f.ca.verifyAssertion(nextCompact, nextExpected)));
+  assert.notDeepEqual(pair.predecessor.attestorKeyFingerprint, pair.successor.attestorKeyFingerprint);
+  assert.deepEqual(f.ca.verifySuccessor(f.compact, {...f.expected, now:nextExpected.now}, nextCompact, nextExpected), {ok: false});
+  assert.deepEqual(f.ca.verifySuccessor(old as unknown as Uint8Array, f.expected, nextCompact, nextExpected), {ok: false});
+  assert.deepEqual(f.ca.verifySuccessor(f.compact, f.expected, pair.successor as unknown as Uint8Array, nextExpected), {ok: false});
 });
 
 test("existing profile surfaces reject content assertion bytes and generic assembler refuses its kind",()=>{

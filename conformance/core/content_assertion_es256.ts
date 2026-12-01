@@ -6,13 +6,13 @@ import { corpusDir } from "../certification.js";
 import { base64url } from "../digest.js";
 import { CoreAbort } from "./types.js";
 import { acceptsCompact, candidateCore, check, fixture, project, projectAssertion, raw, take } from "./candidate.js";
+import { assertionSide, authenticatedCorpus, signedSuccessor } from "./authenticated_operations.js";
 
 const ca = api.contentAssertionEs256;
 type Producer = api.contentAssertionEs256.ContentAssertionProducer;
-type Facts = api.contentAssertionEs256.ContentAssertionFacts;
 const dir = corpusDir("content-assertion-es256");
 
-export const core = candidateCore("content-assertion-es256", dir, source => {
+export const core = candidateCore("content-assertion-es256", dir, (source, cases) => {
   const {signing} = JSON.parse(utf8Str(source.read(`${dir}/profile.json`))) as {
     signing: {payload: Record<string, unknown>; kid: string; expected: unknown; signature: string; compact: string};
   };
@@ -23,8 +23,13 @@ export const core = candidateCore("content-assertion-es256", dir, source => {
   check(utf8Str(take(ca.assembleCompact(input, raw(signing.signature)))), signing.compact, "exact compact");
   check(api.contentAssertion.assembleCompact(input, raw(signing.signature)).ok, false, "Ed25519 assembler rejects ES256 kind");
   check(api.v3.assembleCompact(input, raw(signing.signature)).ok, false, "grant-major assembler rejects ES256 assertion kind");
-  return input;
-}, ({id, file, data: c}, input) => {
+  const signed = authenticatedCorpus(source);
+  const mapped = signed.legacy["attestation-profiles/content-assertion-es256/v1"]!;
+  const signedById = new Map(signed.cases.map(c => [c.id, c.data]));
+  check(Object.keys(mapped).sort(), cases.filter(c => c.file === "successor-cases.json").map(c => c.id).sort(), "legacy successor inventory");
+  check(new Set(Object.values(mapped)).size, Object.keys(mapped).length, "unique signed replacements");
+  return {input, mapped, signedById};
+}, ({id, file, data: c}, {input, mapped, signedById}) => {
   switch (file) {
     case "assertion-structure-cases.json": {
       const compact = strUtf8(c.compact as string);
@@ -39,8 +44,7 @@ export const core = candidateCore("content-assertion-es256", dir, source => {
       return {...projected, v: 1, digest: base64url(digest.value)};
     }
     case "assertion-verification-cases.json": {
-      const context = fixture({...c.context as object, bounds: {}}) as api.contentAssertionEs256.ExpectedContentAssertion;
-      const result = ca.verifyAssertion(strUtf8(c.compact as string), context);
+      const result = ca.verifyAssertion(...assertionSide(c));
       return result.ok ? projectAssertion(result.value) : "invalid";
     }
     case "digest-cases.json": {
@@ -57,13 +61,9 @@ export const core = candidateCore("content-assertion-es256", dir, source => {
       return result.ok ? utf8Str(result.value) : "invalid";
     }
     case "successor-cases.json": {
-      const restore = (suite: unknown, input: unknown) => {
-        const facts = fixture(input) as Facts;
-        return suite === "es256" ? {...facts, suite: "es256" as const} : facts;
-      };
-      const previous = restore(c.previous_suite, c.predecessor), next = restore(c.next_suite, c.successor);
-      if (c.previous_suite !== c.next_suite) check(api.contentAssertion.verifySuccessor(previous, next, boundsNew()).ok, false, "Ed25519 mixed lineage");
-      return ca.verifySuccessor(previous, next, boundsNew()).ok ? "ok" : "invalid";
+      const replacement = signedById.get(mapped[id]!);
+      if (replacement === undefined) throw new CoreAbort("candidate conformance", `missing signed replacement for ${id}`);
+      return signedSuccessor(replacement).relation;
     }
     case "separation-cases.json":
       return !ca.decodeAssertion(strUtf8(c.foreign as string)).ok &&

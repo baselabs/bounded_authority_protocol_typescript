@@ -5,10 +5,11 @@ import { certifyCorpus, completeVerdicts, corpusDir } from "../certification.js"
 import { CoreAbort, type Core, type CorpusSource, type VerdictEntry } from "./types.js";
 import * as ca from "../../src/content_assertion.js";
 import * as sdk from "../../src/index.js";
-import { boundsNew, MAXIMUM_BOUNDS, type Bounds } from "../../src/bounds.js";
+import { boundsNew, type Bounds } from "../../src/bounds.js";
 import { base64urlDecode, base64urlEncode } from "../../src/base64url.js";
 import { strUtf8, utf8Str } from "../../src/json.js";
 import { trying } from "../../src/error.js";
+import { authenticatedCorpus } from "./authenticated_operations.js";
 
 const DIR = corpusDir("content-assertion");
 const FILES = ["profile.json", "digest-cases.json", "assertion-structure-cases.json", "assertion-verification-cases.json", "successor-cases.json", "content-base.raw", "content-maximum.raw", "content-over-limit.raw"].sort();
@@ -141,20 +142,28 @@ function main(source: CorpusSource): { summary: string[]; verdicts: VerdictEntry
     assert.equal(verdict(r.ok), c.expected.verdict, `${c.id}: content digest`);
     if (r.ok) assert.equal(encoded(r.value), c.expected.digest, `${c.id}: digest bytes`);
   }
-  function verify(a: Artifact) {
-    const b = boundsNew(a.bounds ?? {});
-    return ca.verifyAssertion(strUtf8(a.compact), expected(a, b));
-  }
-  function facts(f: ca.ContentAssertionFacts, a: Artifact): ca.ContentAssertionFacts {
-    const o = a.facts_overrides ?? {};
-    for (const k of Object.keys(o)) assert.ok(["verification", "trust", "digest"].includes(k), `unknown facts override ${k}`);
-    return {...f, ...o, ...(o.digest === undefined ? {} : {digest: raw(o.digest as string)})} as ca.ContentAssertionFacts;
-  }
+  const {legacy} = authenticatedCorpus(source);
+  const archived = legacy["attestation-profiles/content-assertion/v1"]!;
+  assert.deepEqual(Object.keys(archived).sort(), successors.filter(c => c.successor.facts_overrides !== undefined).map(c => c.id).sort());
+  const side = (a: Artifact): [Uint8Array, ca.ExpectedContentAssertion] =>
+    [strUtf8(a.compact), expected(a, boundsNew(a.bounds ?? {}))];
   for (const c of successors) {
-    const p = verify(c.predecessor), s = verify(c.successor);
+    const predecessor = side(c.predecessor), successor = side(c.successor);
+    const p = ca.verifyAssertion(...predecessor), s = ca.verifyAssertion(...successor);
     assert.equal(verdict(p.ok), c.expected.predecessor, `${c.id}: predecessor verification`);
     assert.equal(verdict(s.ok), c.expected.successor, `${c.id}: successor verification`);
-    const relation = p.ok && s.ok ? verdict(ca.verifySuccessor(facts(p.value, c.predecessor), facts(s.value, c.successor), MAXIMUM_BOUNDS).ok) : "not_run";
+    const pair = ca.verifySuccessor(...predecessor, ...successor);
+    let relation: SuccessorCase["expected"]["relation"];
+    if (Object.hasOwn(archived, c.id)) {
+      assert.equal(archived[c.id], "unrepresentable");
+      assert.ok(p.ok && s.ok && pair.ok, `${c.id}: signed control`);
+      relation = "invalid";
+    } else if (p.ok && s.ok) {
+      relation = verdict(pair.ok);
+    } else {
+      assert.equal(pair.ok, false, `${c.id}: invalid artifact rejects succession`);
+      relation = "not_run";
+    }
     verdicts.push([c.id, {predecessor: verdict(p.ok), successor: verdict(s.ok), relation}]);
     assert.equal(relation, c.expected.relation, `${c.id}: relation`);
   }

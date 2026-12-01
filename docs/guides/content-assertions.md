@@ -84,20 +84,20 @@ most 8,192 bytes, and content at most 65,536 bytes (`content_bytes`, which you c
 `digest`, the SHA-256 of the exact assertion bytes. Read fields by name: inspection prints the
 facts as `#BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts<redacted>`, and
 `JSON.stringify` and `String()` of the facts throw (see the
-[reference](../reference.md#facts-and-decoded-types)). To keep facts for a later `verifySuccessor`,
-persist an explicitly enumerated lineage record in a protected store, including all required
-`ContentAssertionFacts` fields and copies of digest arrays; reconstruct that typed record on load.
-Do not use object spreading into logs, responses or general event payloads.
+[reference](../reference.md#facts-and-decoded-types)). Retain the original compact and its
+expected context in a protected store when you need to authenticate a later lineage step.
+Keep the trusted public key and the historical acceptance time with that context.
 
 ## Successors
 
 A new version of the same subject is a new assertion with `gen` one higher and `prev` set to the
-predecessor's `digest`. `verifySuccessor(predecessor, successor, bounds)` compares two facts values:
-same issuer, audience, subject, profile and profile digest; consecutive generations; `prev` equal
-to the predecessor's digest; an issuance time not earlier than the predecessor's; and a different
-`jti`. It does not check signatures or the current time, so pass it facts that `verifyAssertion`
-returned (an expired predecessor is fine: verify it with a `now` inside its window, or keep the
-facts you verified when you first loaded it).
+predecessor's `digest`. Call
+`verifySuccessor(predecessorCompact, predecessorExpected, successorCompact, successorExpected)`
+to authenticate both assertions. Use the predecessor's historical key and acceptance time and the
+successor's own key and evaluation time. The verifier checks the issuer, audience, subject, profile,
+and profile digest for equality. It also requires consecutive generations, the exact predecessor
+digest, non-decreasing issuance time, and a distinct `jti`. Success returns both verified facts
+values under `predecessor` and `successor`; rejection returns `{ ok: false }`.
 
 ```ts
 import assert from "node:assert/strict";
@@ -122,23 +122,26 @@ function publish(text: string, gen: number, prev: Uint8Array, iat: number) {
   const message = Buffer.concat([input.value.protectedSegment, Buffer.from("."), input.value.payloadSegment]);
   const compact = contentAssertion.assembleCompact(input.value, sign(null, message, publisher.privateKey));
   assert.ok(compact.ok);
-  const facts = contentAssertion.verifyAssertion(compact.value, {
+  const expected = {
     attestor, issuer: "https://records.example", audience: "https://archive.example", subject: "policy:retention",
     profile: "urn:example:retention:3", profileDigest, contentDigest: contentDigest.value, now: iat + 10, bounds,
-  });
+  };
+  const facts = contentAssertion.verifyAssertion(compact.value, expected);
   assert.ok(facts.ok);
-  return facts.value;
+  return { compact: compact.value, expected, facts: facts.value };
 }
 
 const first = publish("keep invoices 7 years", 1, new Uint8Array(32), 1_000);
-const second = publish("keep invoices 10 years", 2, first.digest, 2_000);
-assert.ok(contentAssertion.verifySuccessor(first, second, bounds).ok);
+const second = publish("keep invoices 10 years", 2, first.facts.digest, 2_000);
+const pair = contentAssertion.verifySuccessor(first.compact, first.expected, second.compact, second.expected);
+assert.ok(pair.ok);
+assert.equal(pair.value.successor.gen, 2);
 
 // Skipping a generation, or naming the wrong predecessor, rejects.
-const third = publish("keep invoices 5 years", 3, second.digest, 3_000);
-assert.deepEqual(contentAssertion.verifySuccessor(first, third, bounds), { ok: false });
+const third = publish("keep invoices 5 years", 3, second.facts.digest, 3_000);
+assert.deepEqual(contentAssertion.verifySuccessor(first.compact, first.expected, third.compact, third.expected), { ok: false });
 const fork = publish("keep invoices 1 year", 2, new Uint8Array(32).fill(9), 2_500);
-assert.deepEqual(contentAssertion.verifySuccessor(first, fork, bounds), { ok: false });
+assert.deepEqual(contentAssertion.verifySuccessor(first.compact, first.expected, fork.compact, fork.expected), { ok: false });
 ```
 
 ## Other functions

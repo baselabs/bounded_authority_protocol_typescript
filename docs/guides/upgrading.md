@@ -1,6 +1,6 @@
 # Upgrade index
 
-This guide targets verifier **2.1.0**. Only the current npm latest line receives fixes; earlier
+This guide targets verifier **3.0.0**. Only the current npm latest line receives fixes; earlier
 lines below are migration sources, not alternative parsers or compatibility modes.
 
 | Earlier release line | Route to the current API |
@@ -14,7 +14,18 @@ lines below are migration sources, not alternative parsers or compatibility mode
 | 0.7.x | migrate 0.8 producer signature framing, checked JWKs, UTF-8 errors and facts serialization |
 | 0.8.x | close every deep import at 1.0; select namespaces from the root, then apply the 2.0 selector rules |
 | 1.x | apply the selector float-zero and producer integral-float changes below |
-| 2.0.x | update the dependency and opt in to the new profiles as needed |
+| 2.0.x | opt in to the new profiles as needed, then apply the succession migration |
+| 2.1.x | migrate lineage verification to signed compacts and separate expected contexts |
+
+## From 2.1.x
+
+Update to `^3.0.0`. Both `contentAssertion.verifySuccessor` and
+`contentAssertionEs256.verifySuccessor` take four arguments in the same order. Pass the
+predecessor compact and its expected context, then the successor compact and its expected
+context. Use the predecessor's historical acceptance time and the public key trusted at that
+time. Read the verified pair from `result.value.predecessor` and `result.value.successor` after
+checking `result.ok`. The original compacts and the trusted contexts are the inputs to retain
+for future lineage checks. See [the succession example](content-assertions.md#successors).
 
 ## From 2.0.x
 
@@ -115,9 +126,8 @@ assert.deepEqual(affected, ["sensors.calibrate", "jobs.retry"]);
 
 1. Run a check like the one above over the selector values your issuers emit, and change each
    hit to an integer or to a float with a fractional part.
-2. Move the dependency to `^2.1.0` (for an exact migration trial, `npm install @bounded-authority-protocol/verifier@2.1.0`).
-3. Run your own tests. Nothing else in your code changes: no import, function name, parameter or
-   result shape moved.
+2. Move the dependency to `^3.0.0` and apply the [succession migration](#from-21x).
+3. Run your integration tests.
 
 If you use the companion [signer](https://www.npmjs.com/package/@bounded-authority-protocol/signer),
 it resolves the verifier through its own caret range, so installing verifier 2.1.0 in your project

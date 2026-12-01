@@ -8,7 +8,7 @@ digest. The online artifact job and release gate bind that snapshot to the named
 Hex outages and retirement fail closed. See [Corpus adoption](guides/corpus-adoption.md) for the
 vendoring tool, candidate mode, weekly adoption branches, dispatched CI, and issues, release eligibility, and verdict digest contract.
 
-This page covers the public exports of `@bounded-authority-protocol/verifier` 2.1.0. The
+This page covers the public exports of `@bounded-authority-protocol/verifier` 3.0.0. The
 [changelog](../CHANGELOG.md) records when profiles and other behavior were added. The task
 guides show the functions in context. The repository's test suite typechecks and runs
 the `ts` samples on this page and in the guides.
@@ -815,7 +815,7 @@ public keys. Each function returns the closed `{ ok: false }` on rejection.
 | `decodeAssertion(compact, bounds?)` | `Result<DecodedContentAssertion>` | structure only, `verification: "not_evaluated"` |
 | `assertionDigest(compact, bounds?)` | `Result<Uint8Array>` | SHA-256 of the exact compact after a structure check; no signature claim |
 | `verifyAssertion(compact, expected)` | `Result<ContentAssertionFacts>` | the full check ([guide](guides/content-assertions.md#publish-and-verify-one-assertion)) |
-| `verifySuccessor(predecessor, successor, bounds)` | `Result<void>` | compares two facts values ([guide](guides/content-assertions.md#successors)) |
+| `verifySuccessor(predecessorCompact, predecessorExpected, successorCompact, successorExpected)` | `Result<Succession>` | authenticates both compacts and returns both verified facts when the lineage link holds ([guide](guides/content-assertions.md#successors)) |
 
 Types:
 

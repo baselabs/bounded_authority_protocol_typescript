@@ -110,7 +110,7 @@ test("applicability and counts remain total even when an index is rehashed", () 
   writeFileSync(indexPath, bytes); cpSync(join(CONFORMANCE_DIR, "SOURCE"), pinPath);
   assertVerdictDigest(fsSource(dir), core.dir, core.run(fsSource(dir)).verdicts);
 }));
-const publishedProfiles = ["content-assertion-es256", "action-approval", "holder-custody-attestation"] as const;
+const publishedProfiles = ["content-assertion-es256", "action-approval", "holder-custody-attestation", "authenticated-operations"] as const;
 for (const profile of publishedProfiles) {
   test(`${profile}: the published verdict manifest requires the exact profile entry`, () => fixture(dir => {
     const core = CORES.find(c => c.corpus === profile)!;

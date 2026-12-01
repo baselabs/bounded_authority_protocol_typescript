@@ -296,70 +296,45 @@ export function assertionDigest(compact:Uint8Array,bounds?:Bounds):Result<Uint8A
  * }
  *
  * const first = publish("keep invoices 7 years", 1, new Uint8Array(32), 1_000);
- * const second = publish("keep invoices 10 years", 2, first.digest, 2_000);
- * assert.ok(contentAssertion.verifySuccessor(first, second, bounds).ok);
- *
- * // Skipping a generation, or naming the wrong predecessor, rejects.
- * const third = publish("keep invoices 5 years", 3, second.digest, 3_000);
- * assert.deepEqual(contentAssertion.verifySuccessor(first, third, bounds), { ok: false });
- * const fork = publish("keep invoices 1 year", 2, new Uint8Array(32).fill(9), 2_500);
- * assert.deepEqual(contentAssertion.verifySuccessor(first, fork, bounds), { ok: false });
+ * assert.equal(first.gen, 1);
  * ```
  */
 export function verifyAssertion(compact:Uint8Array,e:ExpectedContentAssertion):Result<ContentAssertionFacts> {
   return stages.verifyAssertion(stages.EDDSA,compact,e);
 }
 
+/** The independently verified Ed25519 assertions in a consistent succession. */
+export interface Succession {
+  /** Verified predecessor under its historical expected context. */
+  readonly predecessor: ContentAssertionFacts;
+  /** Verified successor under its own expected context. */
+  readonly successor: ContentAssertionFacts;
+}
+
 /**
- * Compares two verified facts values: same context, consecutive generations, `prev` equal to the
- * predecessor's digest, non-decreasing issuance time and a new `jti`. Checks no signature and no
- * current time.
+ * Authenticate both compacts under their separate expected contexts and check the exact lineage link.
+ * Supply the predecessor's historical acceptance time and trusted key in its context.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-content-assertion-v1.md#6-public-api-and-assembly
- * @returns A success Result with undefined value when every lineage binding matches. No signature or current-time check is performed. Failure is value-free { ok: false } for invalid, over-limit or mismatched inputs.
+ * @returns The verified pair, or a value-free { ok: false }.
  * @category Content assertions
  * @example
  * ```ts
  * import assert from "node:assert/strict";
- * import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
- * import { boundsNew, contentAssertion, strUtf8 } from "@bounded-authority-protocol/verifier";
- *
- * const raw = (key: KeyObject): Uint8Array => Buffer.from(key.export({ format: "jwk" }).x!, "base64url");
- * const publisher = generateKeyPairSync("ed25519");
- * const attestor = { keyId: "publisher-1", publicKey: raw(publisher.publicKey), validFrom: 0, validBefore: null };
- * const profileDigest = createHash("sha256").update("retention-policy schema 3").digest();
- * const bounds = boundsNew();
- *
- * function publish(text: string, gen: number, prev: Uint8Array, iat: number) {
- *   const contentDigest = contentAssertion.contentDigest(strUtf8(text));
- *   assert.ok(contentDigest.ok);
- *   const input = contentAssertion.assertionSigningInput({
- *     attestorKeyId: "publisher-1", jti: `retention-policy-${gen}`, iss: "https://records.example",
- *     aud: "https://archive.example", sub: "policy:retention", profile: "urn:example:retention:3",
- *     profileDigest, contentDigest: contentDigest.value, gen, prev, iat, nbf: iat, exp: iat + 86_400,
- *   });
- *   assert.ok(input.ok);
- *   const message = Buffer.concat([input.value.protectedSegment, Buffer.from("."), input.value.payloadSegment]);
- *   const compact = contentAssertion.assembleCompact(input.value, sign(null, message, publisher.privateKey));
- *   assert.ok(compact.ok);
- *   const facts = contentAssertion.verifyAssertion(compact.value, {
- *     attestor, issuer: "https://records.example", audience: "https://archive.example", subject: "policy:retention",
- *     profile: "urn:example:retention:3", profileDigest, contentDigest: contentDigest.value, now: iat + 10, bounds,
- *   });
- *   assert.ok(facts.ok);
- *   return facts.value;
- * }
- *
- * const first = publish("keep invoices 7 years", 1, new Uint8Array(32), 1_000);
- * const second = publish("keep invoices 10 years", 2, first.digest, 2_000);
- * assert.ok(contentAssertion.verifySuccessor(first, second, bounds).ok);
- *
- * // Skipping a generation, or naming the wrong predecessor, rejects.
- * const third = publish("keep invoices 5 years", 3, second.digest, 3_000);
- * assert.deepEqual(contentAssertion.verifySuccessor(first, third, bounds), { ok: false });
- * const fork = publish("keep invoices 1 year", 2, new Uint8Array(32).fill(9), 2_500);
- * assert.deepEqual(contentAssertion.verifySuccessor(first, fork, bounds), { ok: false });
+ * import { boundsMaximum, contentAssertion } from "@bounded-authority-protocol/verifier";
+ * const context = {
+ *   attestor: {keyId: "publisher", publicKey: new Uint8Array(32), validFrom: 0, validBefore: null},
+ *   issuer: "registry", audience: "gateway", subject: "routes", profile: "routing-schema",
+ *   profileDigest: new Uint8Array(32), contentDigest: new Uint8Array(32), now: 10, bounds: boundsMaximum(),
+ * };
+ * const missing = new Uint8Array();
+ * assert.deepEqual(contentAssertion.verifySuccessor(missing, context, missing, context), {ok: false});
  * ```
  */
-export function verifySuccessor(predecessor:ContentAssertionFacts,successor:ContentAssertionFacts,bounds:Bounds):Result<void> {
-  return stages.verifySuccessor(stages.EDDSA,predecessor,successor,bounds);
+export function verifySuccessor(
+  predecessor: Uint8Array,
+  predecessorExpected: ExpectedContentAssertion,
+  successor: Uint8Array,
+  successorExpected: ExpectedContentAssertion,
+): Result<Succession> {
+  return stages.verifySuccessor(stages.EDDSA, predecessor, predecessorExpected, successor, successorExpected);
 }

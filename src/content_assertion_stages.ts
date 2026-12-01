@@ -12,7 +12,7 @@ import type { HistoricalPublicKey } from "./v1.js";
 import { redacted, redactedInspection } from "./redact.js";
 import { canonicalSignature, es256VerifyStrict } from "./es256.js";
 import { checkedPublicKeyThumbprintRaw } from "./ec_jwk.js";
-import type { ContentAssertionProducer, ContentAssertionFacts, DecodedContentAssertion, ExpectedContentAssertion } from "./content_assertion.js";
+import type { ContentAssertionProducer, ContentAssertionFacts, DecodedContentAssertion, ExpectedContentAssertion, Succession } from "./content_assertion.js";
 
 export interface Suite {
   readonly alg: "EdDSA" | "ES256";
@@ -246,18 +246,27 @@ export function verifyAssertion(suite:Suite,compact:Uint8Array,e:ExpectedContent
     return assertionFacts(suite,p,compact,fingerprint);
   });
 }
-function validateFacts(f:ContentAssertionFacts,b:Bounds,suite:Suite):void {
-  object(f); assert(f.version===1 && f.verification==="signature_and_window" && f.trust==="not_evaluated","facts markers");
-  assert(suite.alg === "ES256" ? Object.hasOwn(f, "suite") && f.suite === "es256" : !("suite" in f), "facts suite");
-  validateProducer(f,b); bytes(f.attestorKeyFingerprint,32); bytes(f.digest,32);
-}
-export function verifySuccessor(suite:Suite,predecessor:ContentAssertionFacts,successor:ContentAssertionFacts,bounds:Bounds):Result<void> {
-  return trying(()=>{
-    assert(bounds!==undefined,"explicit bounds"); const b=bounded(bounds); validateFacts(predecessor,b,suite); validateFacts(successor,b,suite);
-    assert(predecessor.iss===successor.iss && predecessor.aud===successor.aud && predecessor.sub===successor.sub && predecessor.profile===successor.profile && digestEqual(predecessor.profileDigest,successor.profileDigest),"successor context");
-    assert(predecessor.gen<resolve(b,"integer_magnitude") && successor.gen===predecessor.gen+1,"successor generation");
-    assert(digestEqual(successor.prev,predecessor.digest),"predecessor digest");
-    assert(successor.iat>=predecessor.iat,"successor issuance time");
-    assert(successor.jti!==predecessor.jti,"distinct artifact");
+export function verifySuccessor(
+  suite: Suite,
+  predecessorCompact: Uint8Array,
+  predecessorExpected: ExpectedContentAssertion,
+  successorCompact: Uint8Array,
+  successorExpected: ExpectedContentAssertion,
+): Result<Succession> {
+  const previous = verifyAssertion(suite, predecessorCompact, predecessorExpected);
+  if (!previous.ok) return previous;
+  const next = verifyAssertion(suite, successorCompact, successorExpected);
+  if (!next.ok) return next;
+  return trying(() => {
+    successorRelation(previous.value, next.value);
+    return {predecessor: previous.value, successor: next.value};
   });
+}
+
+function successorRelation(predecessor: ContentAssertionFacts, successor: ContentAssertionFacts): void {
+  assert(predecessor.iss===successor.iss && predecessor.aud===successor.aud && predecessor.sub===successor.sub && predecessor.profile===successor.profile && digestEqual(predecessor.profileDigest,successor.profileDigest),"successor context");
+  assert(successor.gen===predecessor.gen+1,"successor generation");
+  assert(digestEqual(successor.prev,predecessor.digest),"predecessor digest");
+  assert(successor.iat>=predecessor.iat,"successor issuance time");
+  assert(successor.jti!==predecessor.jti,"distinct artifact");
 }

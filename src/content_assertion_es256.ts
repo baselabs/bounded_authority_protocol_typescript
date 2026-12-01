@@ -126,20 +126,36 @@ export function verifyAssertion(compact: Uint8Array, expected: ExpectedContentAs
   return stages.verifyAssertion(stages.ES256, compact, expected) as Result<ContentAssertionFacts>;
 }
 
+/** The independently verified P-256 assertions in a consistent succession. */
+export interface Succession {
+  /** Verified predecessor under its historical expected context. */
+  readonly predecessor: ContentAssertionFacts;
+  /** Verified successor under its own expected context. */
+  readonly successor: ContentAssertionFacts;
+}
+
 /**
- * Verify one lineage step between two ES256 assertion facts values.
+ * Authenticate both ES256 compacts under their separate expected contexts and check their lineage.
+ * Supply the predecessor's historical acceptance time and trusted key in its context.
  * @category Content assertions
  * @example
  * ```ts
  * import assert from "node:assert/strict";
- * import { contentAssertionEs256 as ca, boundsMaximum } from "@bounded-authority-protocol/verifier";
- * // Check a lineage step only after both compacts verify in this profile.
- * function follows(previous: ca.ContentAssertionFacts, next: ca.ContentAssertionFacts): boolean {
- *   return ca.verifySuccessor(previous, next, boundsMaximum()).ok;
+ * import { contentAssertionEs256 as ca } from "@bounded-authority-protocol/verifier";
+ * function follows(
+ *   previous: Uint8Array, previousExpected: ca.ExpectedContentAssertion,
+ *   next: Uint8Array, nextExpected: ca.ExpectedContentAssertion,
+ * ): boolean {
+ *   return ca.verifySuccessor(previous, previousExpected, next, nextExpected).ok;
  * }
  * assert.equal(typeof follows, "function");
  * ```
  */
-export function verifySuccessor(previous: ContentAssertionFacts, next: ContentAssertionFacts, bounds: Bounds): Result<void> {
-  return stages.verifySuccessor(stages.ES256, previous, next, bounds);
+export function verifySuccessor(
+  predecessor: Uint8Array,
+  predecessorExpected: ExpectedContentAssertion,
+  successor: Uint8Array,
+  successorExpected: ExpectedContentAssertion,
+): Result<Succession> {
+  return stages.verifySuccessor(stages.ES256, predecessor, predecessorExpected, successor, successorExpected) as Result<Succession>;
 }

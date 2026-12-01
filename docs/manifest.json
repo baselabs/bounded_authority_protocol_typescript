@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "@bounded-authority-protocol/verifier",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "pages": [
     {
       "path": "docs/guides/getting-started.md",
@@ -132,6 +132,7 @@
     "0.7",
     "0.8",
     "1",
-    "2.0"
+    "2.0",
+    "2.1"
   ]
 }

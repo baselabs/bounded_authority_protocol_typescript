@@ -11,6 +11,18 @@ All notable changes to `@bounded-authority-protocol/verifier` are documented her
 - Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
   Releases through 2.1.0 keep their existing tags.
 
+## [3.0.0] (2026-12-01)
+
+Both content assertion profiles authenticate each compact before checking its lineage. Replace
+`verifySuccessor(predecessorFacts, successorFacts, bounds)` with
+`verifySuccessor(predecessorCompact, predecessorExpected, successorCompact, successorExpected)`.
+Pass each side's trusted public key and evaluation time in its context, using the historical
+acceptance time for the predecessor. Success returns the verified `predecessor` and `successor`
+facts. An invalid artifact or lineage link returns `{ ok: false }`.
+
+The signed succession corpus covers both artifact verifications and the lineage verdict. Mapped
+legacy cases retain their published verdict identities.
+
 ## [2.1.0] (2026-11-28)
 
 2.1.0 is a minor release. It adds ES256 content assertions, action approval, and holder custody

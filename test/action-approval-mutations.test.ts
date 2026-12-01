@@ -282,30 +282,24 @@ for (const [id, reorderedCode, edits] of precedence) {
   });
 }
 
-test("ES256 lineage survives structuredClone and another SDK copy, and both suites reject mixed facts", async () => {
-  const vectors = certifyCorpus(fsSource(), corpusDir("content-assertion-es256")).cases;
-  const facts = (id: string) => {
-    const item = vectors.find(c => c.id === id)!.data;
-    const context = fixture({...item.context as object, bounds: {}}) as contentAssertionEs256.ExpectedContentAssertion;
-    return take(contentAssertionEs256.verifyAssertion(strUtf8(item.compact as string), context));
+test("ES256 succession verifies transferred compacts and closes both mixed-suite handoffs", async () => {
+  const vectors = certifyCorpus(fsSource(), corpusDir("authenticated-operations")).cases;
+  const side = (value: unknown): [Uint8Array, contentAssertionEs256.ExpectedContentAssertion] => {
+    const item = value as Record<string, unknown>;
+    return [strUtf8(item.compact as string), fixture({...item.context as object, bounds: {}}) as contentAssertionEs256.ExpectedContentAssertion];
   };
-  const old = structuredClone(facts("verified")), next = structuredClone(facts("successor"));
-  const bounds = boundsNew();
-  assert.equal(old.suite, "es256");
-  assert.equal(next.suite, "es256");
-  assert.equal(contentAssertionEs256.verifySuccessor(old, next, bounds).ok, true);
+  const rotation = vectors.find(c => c.id === "historical-predecessor-rotated-key")!.data;
+  const args = [...side(rotation.predecessor), ...side(rotation.successor)] as const;
+  const pair = take(contentAssertionEs256.verifySuccessor(...args));
+  assert.equal(pair.predecessor.suite, "es256");
+  assert.equal(pair.successor.suite, "es256");
   const second = await compile([]);
-  assert.equal(second.verifySuccessor(old, next, bounds).ok, true);
-
-  const {suite: _oldSuite, ...ed25519Old} = old;
-  const {suite: _nextSuite, ...ed25519Next} = next;
-  assert.equal(contentAssertion.verifySuccessor(ed25519Old, ed25519Next, bounds).ok, true, "legacy facts shape");
-  assert.equal(contentAssertion.verifySuccessor(old, next, bounds).ok, false);
-  assert.equal(contentAssertion.verifySuccessor(ed25519Old, next, bounds).ok, false);
-  assert.equal(contentAssertion.verifySuccessor(old, ed25519Next, bounds).ok, false);
-  assert.equal(contentAssertionEs256.verifySuccessor(ed25519Old as typeof old, next, bounds).ok, false);
-  assert.equal(contentAssertionEs256.verifySuccessor(old, ed25519Next as typeof next, bounds).ok, false);
-  assert.equal(contentAssertionEs256.verifySuccessor(ed25519Old as typeof old, ed25519Next as typeof next, bounds).ok, false);
+  assert.deepEqual(take(second.verifySuccessor(...structuredClone(args))), pair);
+  assert.deepEqual(contentAssertion.verifySuccessor(...args), {ok: false});
+  for (const id of ["signed-pair-mixed-predecessor", "signed-pair-mixed-successor"]) {
+    const mixed = vectors.find(c => c.id === id)!.data;
+    assert.deepEqual(contentAssertionEs256.verifySuccessor(...side(mixed.predecessor), ...side(mixed.successor)), {ok: false});
+  }
 });
 
 test("ES256 assembly enforces caller bounds before allocating the compact", async () => {

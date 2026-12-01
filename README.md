@@ -54,7 +54,7 @@ Guides, searchable API field contracts and notebook transcripts share one TypeDo
 ## Install
 
 ```bash
-npm install @bounded-authority-protocol/verifier@2.1.0
+npm install @bounded-authority-protocol/verifier@3.0.0
 ```
 
 The package is ESM-only. It needs Node.js 22 or later (CI runs Node 22.23.1 and 24.22.3), or a
@@ -75,7 +75,7 @@ Set up a new project (the package is ESM-only, so the project is `"type": "modul
 mkdir bap-quickstart && cd bap-quickstart
 npm init -y
 npm pkg set type=module
-npm install @bounded-authority-protocol/verifier@2.1.0
+npm install @bounded-authority-protocol/verifier@3.0.0
 ```
 
 Save the code below as `quickstart.ts` in that directory and run `node quickstart.ts`. Running a `.ts`
@@ -484,7 +484,7 @@ Promotion to main and publication require a released source pin.
 See [Corpus adoption](docs/guides/corpus-adoption.md) for the exact tree-digest encoding.
 
 <!-- corpus-source:start -->
-Pinned Hex corpus: [bounded_authority_protocol 1.5.0](https://hex.pm/packages/bounded_authority_protocol/1.5.0).
+Candidate corpus: monorepo commit `848c30ce51f02e4f35fa9a40d1716219abb9c09b`.
 
 | Corpus | Cases |
 |---|---|
@@ -501,6 +501,7 @@ Pinned Hex corpus: [bounded_authority_protocol 1.5.0](https://hex.pm/packages/bo
 | content-assertion-es256 | 223 |
 | action-approval | 331 |
 | holder-custody-attestation | 76 |
+| authenticated-operations | 15 |
 <!-- corpus-source:end -->
 
 Verdict digests use unpadded base64url SHA-256 of JCS `[[id, value], ...]`, in index order.

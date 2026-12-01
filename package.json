@@ -1,6 +1,6 @@
 {
   "name": "@bounded-authority-protocol/verifier",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Provider-neutral, deterministic verifier SDK for bounded proof-of-possession authority. A typed TypeScript reimplementation of the Bounded Authority Protocol verification profiles (wire contract-majors 1, 2, and 3) for Node.js, browsers, Deno and Bun.",
   "license": "Apache-2.0",
   "type": "module",
@@ -84,6 +84,7 @@
     "conformance:role-attestation": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_role_attestation.ts",
     "conformance:content-assertion": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_content_assertion.ts",
     "conformance:content-assertion-es256": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_content_assertion_es256.ts",
+    "conformance:authenticated-operations": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_authenticated_operations.ts",
     "conformance:action-approval": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_action_approval.ts",
     "conformance:holder-custody-attestation": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_holder_custody_attestation.ts",
     "conformance:strict-ed25519": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_strict_ed25519.ts",
