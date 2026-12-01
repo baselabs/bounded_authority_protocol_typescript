@@ -2,15 +2,6 @@
 
 All notable changes to `@bounded-authority-protocol/verifier` are documented here.
 
-## Unreleased
-
-- Report a stage awaiting owner approval as job output `publication=staged` with its
-  SHA-512 instead of failing the publish run; `published-notebooks` runs only when npm serves the
-  inspected bytes.
-- Pack the committed `package.json` byte for byte.
-- Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
-  Releases through 2.1.0 keep their existing tags.
-
 ## [3.0.0] (2026-12-01)
 
 Both content assertion profiles authenticate each compact before checking its lineage. Replace
@@ -23,6 +14,15 @@ facts. An invalid artifact or lineage link returns `{ ok: false }`.
 The signed succession corpus covers both artifact verifications and the lineage verdict. Mapped
 legacy cases retain their published verdict identities. This release adopts the protocol 2.0.0
 conformance corpus.
+
+Release packaging:
+
+- Report a stage awaiting owner approval as job output `publication=staged` with its
+  SHA-512 instead of failing the publish run; `published-notebooks` runs only when npm serves the
+  inspected bytes.
+- Pack the committed `package.json` byte for byte.
+- Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
+  Releases through 2.1.0 keep their existing tags.
 
 ## [2.1.0] (2026-11-28)
 
