@@ -1,11 +1,19 @@
 gate = ["bash scripts/quality_gate.sh"]
 setup = [
-  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-  "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
-  "denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed",
-  "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-  "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2",
+  "actions/checkout",
+  "actions/setup-node",
+  "denoland/setup-deno",
+  "actions/setup-python",
+  "astral-sh/setup-uv",
 ]
+
+[[ignore_env]]
+name = "NODE_OPTIONS"
+reason = "the gate script sets its own TAP reporter option"
+
+[[ignore_env]]
+name = "GATE_CLASS"
+reason = "labels the qualification job for covering parity"
 
 [[ci_only]]
 job = "corpus-artifact"

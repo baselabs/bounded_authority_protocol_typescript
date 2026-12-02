@@ -43,7 +43,7 @@ if [ "$system" != 'Linux' ] || [ "$architecture" != 'x86_64' ]; then
   exit 1
 fi
 
-work_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/bap-gitleaks-install.XXXXXX")
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/bap-gitleaks-install.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT HUP INT TERM
 archive="$work_dir/gitleaks.tar.gz"
 curl -fsSLo "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
