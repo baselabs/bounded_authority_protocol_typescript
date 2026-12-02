@@ -1,0 +1,433 @@
+gate = ["bash scripts/quality_gate.sh"]
+setup = [
+  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+  "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+  "denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed",
+  "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+  "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2",
+]
+
+[[ci_only]]
+job = "corpus-artifact"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "corpus-artifact"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "corpus-artifact"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "corpus-artifact"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "corpus-artifact"
+step = "Compare the source artifact with the vendored corpus"
+reason = "checks the whole vendored corpus against the pinned artifact for every candidate"
+
+[[ci_only]]
+job = "verify-build"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify-build"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "verify-build"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify-build"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify-build"
+step = "Build the verifier once for this Node line"
+reason = "builds on every supported Node line for the same-run shards"
+
+[[ci_only]]
+job = "verify-build"
+step = "Build versioned API reference (warnings are errors)"
+reason = "builds the full API reference on every supported Node line"
+
+[[ci_only]]
+job = "verify-build"
+step = "Browser bundle guard"
+reason = "checks the verifier browser bundle on every supported Node line"
+
+[[ci_only]]
+job = "verify-build"
+step = "Measure browser bundle sizes"
+reason = "produces same-run size measurements on every supported Node line"
+
+[[ci_only]]
+job = "verify"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "verify"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "verify"
+step = "Run this Node test shard"
+reason = "tests the same-run build across every Node line, backend and shard"
+
+[[ci_only]]
+job = "profiles"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "profiles"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "profiles"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "profiles"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "profiles"
+step = "Normative specification anchors (fail closed)"
+reason = "checks public specification anchors over the network on every Node line"
+
+[[ci_only]]
+job = "profiles"
+step = "Verify every corpus with the Node backend"
+reason = "runs every conformance profile on the Node backend across the Node matrix"
+
+[[ci_only]]
+job = "profiles"
+step = "Verify every corpus with the portable backend"
+reason = "runs every conformance profile on the portable backend across the Node matrix"
+
+[[ci_only]]
+job = "bundle-budget"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "bundle-budget"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "bundle-budget"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "bundle-budget"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "bundle-budget"
+step = "Check every Node line against the bundle budgets"
+reason = "consumes same-run bundle measurements from every Node line"
+
+[[ci_only]]
+job = "runtimes"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "runtimes"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "runtimes"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "runtimes"
+step = "Refuse a different Deno version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "runtimes"
+step = "Refuse a different Bun version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "runtimes"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "runtimes"
+step = "Conformance lane (builds first)"
+reason = "runs full conformance under each pinned Deno and Bun runtime"
+
+[[ci_only]]
+job = "package"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "package"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Refuse a different Deno version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "package"
+step = "Refuse a different Bun version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "package"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "package"
+step = "Packed tarball checks (builds first)"
+reason = "checks the installed candidate on Node, Deno and Bun for every qualification"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Trust the checked-out workspace"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Refuse a different Playwright version"
+reason = "checks that the installed Playwright matches the pinned browser image"
+
+[[ci_only]]
+job = "browser-conformance"
+step = "Browser conformance lane (builds first)"
+reason = "runs full conformance in Chromium, Firefox and WebKit from the pinned image"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Audit dependency advisories"
+reason = "queries live npm advisories for the frozen dependency set"
+
+[[ci_only]]
+job = "supply-chain"
+step = "Verify registry signatures and attestations"
+reason = "checks live npm signatures and attestations with each compatibility lane's npm"
+
+[[ci_only]]
+job = "dependency-currency"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "dependency-currency"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "dependency-currency"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "dependency-currency"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "dependency-currency"
+step = "Dependency currency (classified exit; unverified never passes)"
+reason = "queries live npm metadata to check the latest eligible dependency releases"
+
+[[ci_only]]
+job = "site"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "site"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "site"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "site"
+step = "Install (frozen lockfile)"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "site"
+step = "Build and check the complete site from this commit"
+reason = "builds and checks the full site from the exact candidate commit for every qualification"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Read exact tool pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Refuse a different Deno version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Refuse a different Python version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Refuse a different uv version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Activate the declared package manager"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Install JavaScript dependencies frozen"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Check the Python lock"
+reason = "validates the lock used for the qualification notebook environment"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Install Python dependencies frozen"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "notebooks-local"
+step = "Execute notebooks against the inspected packed candidate"
+reason = "runs the full notebook suite in real Deno Jupyter kernels against the candidate tarball"
+
+[[ci_only]]
+job = "durable-replay"
+step = "Read exact runtime pins"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "durable-replay"
+step = "Refuse a different Node version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "durable-replay"
+step = "Activate the declared pnpm with Corepack"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "durable-replay"
+step = "Install JavaScript dependencies frozen"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "durable-replay"
+step = "Real SQLite contention and process restart"
+reason = "runs the complete durable-replay proof against real SQLite for every candidate"
+
+[[ci_only]]
+job = "qualified"
+step = "Read exact Python pin"
+reason = "provisions the CI runner"
+
+[[ci_only]]
+job = "qualified"
+step = "Refuse a different Python version"
+reason = "checks the exact runtime installed by CI setup"
+
+[[ci_only]]
+job = "qualified"
+step = "Require every qualification job to succeed"
+reason = "requires the same-run result of every prerequisite job"

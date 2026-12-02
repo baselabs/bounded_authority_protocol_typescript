@@ -23,6 +23,8 @@ jobs:
     name: Edit-computable checks
     runs-on: ubuntu-24.04
     timeout-minutes: 5 # Provisional: predecessor setup/checks 87s + 213s margin, runs 46714463352, 44368371784 and 46575953214.
+    env:
+      GATE_CLASS: edit-computable
     outputs:
       nodejs_lanes: ${{ steps.pins.outputs.nodejs_lanes }}
       node_versions: ${{ steps.matrix.outputs.versions }}
