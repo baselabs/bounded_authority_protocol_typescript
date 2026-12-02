@@ -178,12 +178,14 @@ function everyFloat(v: Tagged, admissible: (n: number) => boolean): boolean {
 // Verification (REQ1/2/3-SELECTOR-float-zero): an `equals` value or `one_of` member is admissible
 // only when it holds no float-tagged zero, of either sign, at any depth. Not applied to `lte`/`gte`
 // bounds (they compare numerically, -0.0 = 0.0) or to the inert members of `all`.
+/** @internal */
 export function floatZeroFree(v: Tagged): boolean {
   return everyFloat(v, (n) => n !== 0);
 }
 
 // Producer selector values for equals, one_of, lte and gte must contain no float-tagged
 // integral number at any depth. See REQ1/REQ2/REQ3-SIGNING-integral-float-selector.
+/** @internal */
 export function integralFloatFree(v: Tagged): boolean {
   return everyFloat(v, (n) => !Number.isInteger(n));
 }

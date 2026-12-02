@@ -9,14 +9,17 @@ import type { ApprovalRecord } from "./action_approval.js";
 
 const MAX = {string_bytes: 1024, resource_count: 4096, record_bytes: 65536} as const;
 type Ceiling = keyof typeof MAX;
+/** @internal */
 export type Tightening = Readonly<Partial<Record<Ceiling, number>>>;
 
+/** @internal */
 export interface Limits {
   readonly stringBytes: number;
   readonly resourceCount: number;
   readonly recordBytes: number;
 }
 
+/** @internal */
 export function limits(ca: Bounds, options: Tightening): Limits {
   object(options);
   assert(Object.getPrototypeOf(options) === Object.prototype || Object.getPrototypeOf(options) === null, "record bounds object");
@@ -32,11 +35,13 @@ export function limits(ca: Bounds, options: Tightening): Limits {
   };
 }
 
+/** @internal */
 export function scalar(value: unknown, max: number): asserts value is string {
   assert(typeof value === "string" && value.length > 0 && value.length <= max, "bounded string");
   assert(!/[\uD800-\uDFFF]/u.test(value) && strUtf8(value).length <= max, "scalar UTF-8");
 }
 
+/** @internal */
 export function requestId(value: unknown, b: Limits, ca: Bounds): asserts value is string {
   scalar(value, Math.min(b.stringBytes, resolve(ca, "identifier_bytes")));
   identifier(value, ca);
@@ -50,6 +55,7 @@ function compare(a: Uint8Array, b: Uint8Array): number {
   return a.length - b.length;
 }
 
+/** @internal */
 export function resources(value: readonly string[], b: Limits, canonicalize: boolean): readonly string[] {
   assert(Array.isArray(value) && value.length > 0 && value.length <= b.resourceCount, "resource count");
   if (canonicalize) {
@@ -75,6 +81,7 @@ export function resources(value: readonly string[], b: Limits, canonicalize: boo
 const FIELDS = ["action", "approverRole", "requestId", "resources", "revisionDigest", "subject"] as const;
 const WIRE = ["action", "approver_role", "request_id", "resources", "revision_digest", "subject", "v"] as const;
 
+/** @internal */
 export function encode(record: ApprovalRecord, ca: Bounds, b: Limits, canonicalize: boolean): Uint8Array {
   object(record);
   assert(FIELDS.every(k => Object.hasOwn(record, k)) && Object.keys(record).every(k => FIELDS.some(field => field === k)), "closed record fields");
@@ -106,6 +113,7 @@ export function encode(record: ApprovalRecord, ca: Bounds, b: Limits, canonicali
   return output;
 }
 
+/** @internal */
 export function decode(wire: Uint8Array, ca: Bounds, b: Limits): ApprovalRecord {
   assert(wire instanceof Uint8Array && wire.length > 0 && wire.length <= b.recordBytes, "record bytes");
   // The record grammar has its own array and node ceilings. The JWS JSON ceilings apply to the assertion.

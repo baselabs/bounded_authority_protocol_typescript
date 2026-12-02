@@ -83,6 +83,7 @@ function isCanonical(encoding: Uint8Array): boolean {
 // The byte-level part of rule S1 (clauses 2 to 4), separate from the backend so each clause stays
 // testable on its own: a cofactorless backend already refuses a non-canonical R and S >= L, so only
 // a direct test of the gate can show those two clauses are present. Internal; not part of the package API.
+/** @internal */
 export function strictGate(signature: Uint8Array, publicKey: Uint8Array): boolean {
   if (!isBytes(signature, 64) || !isBytes(publicKey, 32)) return false;
   return isCanonical(publicKey) && !isSmallOrder(publicKey) && signatureGate(signature);
@@ -93,6 +94,7 @@ export function strictGate(signature: Uint8Array, publicKey: Uint8Array): boolea
 // assembly and anchored-export encoding, erratum 3) refuses a signature that fails it, so one
 // function owns the clauses. It does not decode R, so the producer surfaces accept exactly the
 // signatures whose clauses the verify gate accepts. Internal; not part of the package API.
+/** @internal */
 export function signatureGate(signature: Uint8Array): boolean {
   if (!isBytes(signature, 64)) return false;
   const r = signature.subarray(0, 32);
@@ -269,9 +271,11 @@ export function verifyStrict(message: Uint8Array, signature: Uint8Array, publicK
 // Census tracking: every key imported via importPublicKey is recorded here, so the conformance runner
 // can assert discovery == verify-import == index public_key_fingerprints (both directions).
 const importedFingerprints = new Set<string>();
+/** @internal */
 export function _importedFingerprints(): Set<string> {
   return new Set(importedFingerprints);
 }
+/** @internal */
 export function _resetCensus(): void {
   importedFingerprints.clear();
 }
@@ -285,6 +289,7 @@ const RAW_KEYS = new WeakMap<object, Uint8Array>();
 // Import a raw 32-byte Ed25519 public key into the backend, recording the fingerprint for the census
 // only after the import succeeds. Returns the backend key. Throws InvalidError on a malformed key or a
 // key that fails acceptablePublicKey (non-canonical, small-order, or off the curve).
+/** @internal */
 export function importPublicKey(rawKey: Uint8Array, fingerprint: string): BackendPublicKey {
   assert(rawKey.length === 32, "ed25519: public key must be 32 bytes");
   assert(acceptablePublicKey(rawKey), "ed25519: public key not acceptable");
@@ -301,6 +306,7 @@ export function importPublicKey(rawKey: Uint8Array, fingerprint: string): Backen
 // Verify an Ed25519 signature under rule S1. Returns true if the signature is valid, false otherwise.
 // Maps backend exceptions to InvalidError (REQ1-SIGNING-backend-reject). The strict gate runs before
 // the backend; a key object that was not produced by importPublicKey never verifies.
+/** @internal */
 export function ed25519Verify(
   message: Uint8Array,
   signature: Uint8Array,
@@ -336,6 +342,7 @@ export function sha256(...parts: Uint8Array[]): Uint8Array {
 // Hash an array of chunks without spreading it into call arguments. Archive verification can
 // supply 65,796 chunks, exceeding V8 call-argument limits. Pass the array directly to the
 // backend.
+/** @internal */
 export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
   return backendSha256Concat(parts);
 }

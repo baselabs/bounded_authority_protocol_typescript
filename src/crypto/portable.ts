@@ -14,12 +14,14 @@
 // noble's default the backend would be a second, hidden gate, and removing the profile gate would not
 // turn its mutation test red (test/noble-options.test.ts proves the option name is honored).
 import { Point } from "@noble/ed25519";
+/** @internal */
 export { equalBytes as digestEqual } from "@noble/curves/utils.js";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 as nobleSha256, sha512 } from "@noble/hashes/sha2.js";
 import { checkedParts } from "./parts.js";
 import type { BackendId, BackendPublicKey } from "./types.js";
 
+/** @internal */
 export const BACKEND_ID: BackendId = "portable";
 
 interface Ed25519Key { readonly kind: "ed25519"; readonly raw: Uint8Array; readonly point: Point }
@@ -32,12 +34,14 @@ function keyOf<K extends "ed25519" | "p256">(key: BackendPublicKey, kind: K): K 
   return k as K extends "ed25519" ? Ed25519Key : P256Key;
 }
 
+/** @internal */
 export function sha256(...parts: Uint8Array[]): Uint8Array {
   const h = nobleSha256.create();
   for (const p of checkedParts(parts)) h.update(p);
   return h.digest();
 }
 
+/** @internal */
 export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
   const h = nobleSha256.create();
   for (const p of checkedParts(parts)) h.update(p);
@@ -55,12 +59,14 @@ const littleEndian = (bytes: Uint8Array): bigint => {
   return v;
 };
 
+/** @internal */
 export function ed25519Key(raw32: Uint8Array): BackendPublicKey {
   if (!(raw32 instanceof Uint8Array) || raw32.length !== 32) throw new TypeError("portable backend: Ed25519 key width");
   const raw = new Uint8Array(raw32);
   return asBackendKey({ kind: "ed25519", raw, point: Point.fromBytes(raw, false) });
 }
 
+/** @internal */
 export function ed25519Cofactorless(key: BackendPublicKey, message: Uint8Array, sig64: Uint8Array): boolean {
   const { raw: publicKey, point: a } = keyOf(key, "ed25519");
   if (sig64.length !== 64) return false;
@@ -86,6 +92,7 @@ export function ed25519Cofactorless(key: BackendPublicKey, message: Uint8Array, 
 
 // ---- P-256 ----
 
+/** @internal */
 export function p256Key(rawSec1_65: Uint8Array): BackendPublicKey {
   if (!(rawSec1_65 instanceof Uint8Array) || rawSec1_65.length !== 65 || rawSec1_65[0] !== 0x04) {
     throw new TypeError("portable backend: uncompressed SEC1 P-256 key required");
@@ -95,6 +102,7 @@ export function p256Key(rawSec1_65: Uint8Array): BackendPublicKey {
   return asBackendKey({ kind: "p256", raw });
 }
 
+/** @internal */
 export function p256Verify(key: BackendPublicKey, message: Uint8Array, sig64: Uint8Array): boolean {
   const { raw } = keyOf(key, "p256");
   return p256.verify(sig64, message, raw, { lowS: false, prehash: true, format: "compact" });

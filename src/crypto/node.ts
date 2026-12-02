@@ -7,17 +7,20 @@ import { utf8Str } from "../json.js";
 import { checkedParts } from "./parts.js";
 import type { BackendId, BackendPublicKey } from "./types.js";
 
+/** @internal */
 export const BACKEND_ID: BackendId = "node";
 
 const asKeyObject = (key: BackendPublicKey): KeyObject => key as unknown as KeyObject;
 const asBackendKey = (key: KeyObject): BackendPublicKey => key as unknown as BackendPublicKey;
 
+/** @internal */
 export function sha256(...parts: Uint8Array[]): Uint8Array {
   const h = createHash("sha256");
   for (const p of checkedParts(parts)) h.update(Buffer.from(p.buffer, p.byteOffset, p.byteLength));
   return new Uint8Array(h.digest());
 }
 
+/** @internal */
 export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
   const h = createHash("sha256");
   for (const p of checkedParts(parts)) h.update(Buffer.from(p.buffer, p.byteOffset, p.byteLength));
@@ -28,12 +31,14 @@ export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
 // prefix is the RFC 8410 SubjectPublicKeyInfo header for Ed25519.
 const SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
+/** @internal */
 export function ed25519Key(raw32: Uint8Array): BackendPublicKey {
   return asBackendKey(createPublicKey({ key: Buffer.concat([SPKI_PREFIX, Buffer.from(raw32)]), format: "der", type: "spki" }));
 }
 
 // OpenSSL's Ed25519 verify computes the cofactorless equation (RFC 8032 section 5.1.7 without the
 // cofactor), which is what rule S1 requires.
+/** @internal */
 export function ed25519Cofactorless(key: BackendPublicKey, message: Uint8Array, sig64: Uint8Array): boolean {
   return verifySig(undefined, Buffer.from(message), asKeyObject(key), Buffer.from(sig64));
 }
@@ -41,6 +46,7 @@ export function ed25519Cofactorless(key: BackendPublicKey, message: Uint8Array, 
 // Imported through the key's EC JWK spelling; OpenSSL validates the point again (defense in depth). The
 // width and the 0x04 prefix are checked first: the JWK spelling carries only x and y, so a hybrid
 // (0x06/0x07) or any other prefix would otherwise import as the same point.
+/** @internal */
 export function p256Key(rawSec1_65: Uint8Array): BackendPublicKey {
   if (!(rawSec1_65 instanceof Uint8Array) || rawSec1_65.length !== 65 || rawSec1_65[0] !== 0x04) {
     throw new TypeError("node backend: uncompressed SEC1 P-256 key required");
@@ -55,10 +61,12 @@ export function p256Key(rawSec1_65: Uint8Array): BackendPublicKey {
 }
 
 // The raw P1363 r || s form through dsaEncoding "ieee-p1363"; DER is never a wire spelling.
+/** @internal */
 export function p256Verify(key: BackendPublicKey, message: Uint8Array, sig64: Uint8Array): boolean {
   return verifySig("sha256", Buffer.from(message), { key: asKeyObject(key), dsaEncoding: "ieee-p1363" }, Buffer.from(sig64));
 }
 
+/** @internal */
 export function digestEqual(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }

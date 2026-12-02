@@ -4,6 +4,7 @@
 // two backends hash exactly the same inputs and refuse exactly the same ones.
 import { fail } from "../error.js";
 
+/** @internal */
 export function checkedParts(parts: unknown): readonly Uint8Array[] {
   if (!Array.isArray(parts)) fail("sha256: parts must be an array of Uint8Array");
   for (const part of parts) {

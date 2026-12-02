@@ -1,7 +1,7 @@
 // The public surface of @bounded-authority-protocol/verifier (the v1 protocol verification façade +
 // versioned primitives). Re-exports the 17 v1 façade functions, the 4 local-loopback proof profile
 // functions, the dispatch structs and the primitives the public contract names (spec/bap-v1.md §
-// Public verification contract). Every export is listed in docs/reference.md.
+// Public verification contract). TypeDoc generates the reference from these declarations.
 //
 // Verification returns closed Result<T> values; low-level primitives document their own throws
 // or boolean contracts. Facts are value-bearing, redacted and non-authorizing.

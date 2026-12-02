@@ -18,6 +18,7 @@ const INSPECT = Symbol.for("nodejs.util.inspect.custom");
 
 const hidden = (value: unknown): PropertyDescriptor => ({ value, enumerable: false, writable: false, configurable: false });
 
+/** @internal */
 export function redacted<T extends object>(fields: T, module: string): T {
   const rendering = `#BoundedAuthorityProtocol.${module}<redacted>`;
   const refuse = (what: string) => (): never =>
@@ -33,6 +34,7 @@ export function redacted<T extends object>(fields: T, module: string): T {
 
 // Redacted inspection only, for a decoded (not verified) value that the Elixir reference also
 // inspects as redacted.
+/** @internal */
 export function redactedInspection<T extends object>(value: T, module: string): T {
   const rendering = `#BoundedAuthorityProtocol.${module}<redacted>`;
   Object.defineProperty(value, INSPECT, hidden(() => rendering));
@@ -40,11 +42,13 @@ export function redactedInspection<T extends object>(value: T, module: string): 
 }
 
 // Approval results use a static rendering in inspection, string and JSON output.
+/** @internal */
 export function redactedRendering<T extends object>(fields: T, name: string): T {
   const render = () => `#BoundedAuthorityProtocol.${name}<redacted>`;
   return staticRendering(fields, render);
 }
 
+/** @internal */
 export function staticRendering<T extends object>(fields: T, render: () => string, markers: readonly (keyof T)[] = []): T {
   // Browser inspectors ignore the Node hook. Store values behind named getters so default
   // previews, enumeration and descriptor inspection expose only the public markers.

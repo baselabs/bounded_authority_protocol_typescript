@@ -8,6 +8,7 @@ function isWellFormed(s: string): boolean {
     : !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
 }
 
+/** @internal */
 export function isStringOrUri(s: string): boolean {
   if (!isWellFormed(s)) return false;
   const colon = s.indexOf(":");

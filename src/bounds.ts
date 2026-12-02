@@ -183,6 +183,7 @@ export function boundsNew(tightening?: Readonly<Record<string, number>>): Bounds
 // Reject widening overrides and malformed structure with InvalidError.
 // Overrides must be a Map; arbitrary ReadonlyMap implementations are not accepted. This
 // prevents native iteration errors and forged limits.
+/** @internal */
 export function coerceBounds(b: Bounds): Bounds {
   if (typeof b !== "object" || b === null) fail("bounds.coerce: object required");
   if (typeof b.maximum !== "object" || b.maximum === null) fail("bounds.coerce: maximum table required");
@@ -207,6 +208,7 @@ export function coerceBounds(b: Bounds): Bounds {
 // caller bounds BEFORE coercing (untrustedKeyLocator resolves compact_bytes ahead of any parse)
 // must fail closed on a garbage object here, not throw a TypeError on `.overrides.get` of
 // undefined.
+/** @internal */
 export function resolve(b: Bounds, key: MaximaKey): number {
   if (typeof b !== "object" || b === null || !(b.overrides instanceof Map)) {
     fail("bounds.resolve: malformed bounds object");

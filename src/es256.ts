@@ -12,9 +12,11 @@ import { assert, fail } from "./error.js";
 // runner can assert the verify-import census leg (every key a valid verification case declares was
 // actually imported at the ES256 verify boundary).
 const importedFingerprints = new Set<string>();
+/** @internal */
 export function _importedFingerprints(): Set<string> {
   return new Set(importedFingerprints);
 }
+/** @internal */
 export function _resetCensus(): void {
   importedFingerprints.clear();
 }
@@ -37,6 +39,7 @@ function bytesToBigInt(bytes: Uint8Array): bigint {
 // Producers refuse noncanonical signatures without normalizing them. es256VerifyStrict shares
 // this rule; es256Verify keeps inline gates whose diagnostic messages are pinned by the
 // nonvacuity tests. This helper is internal. See spec/bap-v3.md section 3.2.
+/** @internal */
 export function canonicalSignature(signature: Uint8Array): boolean {
   if (!(signature instanceof Uint8Array) || signature.length !== 64) return false;
   const r = bytesToBigInt(signature.subarray(0, 32));
@@ -45,6 +48,7 @@ export function canonicalSignature(signature: Uint8Array): boolean {
 }
 
 // The on-curve equation y² = x³ − 3x + b mod p (short Weierstrass, a = −3 for P-256).
+/** @internal */
 export function pointOnCurve(x: bigint, y: bigint): boolean {
   return (y * y - (x * x * x - 3n * x + B)) % P === 0n;
 }
@@ -52,6 +56,7 @@ export function pointOnCurve(x: bigint, y: bigint): boolean {
 // Validate every P-256 key with pure arithmetic before backend import: exactly 65 bytes, prefix
 // 0x04, coordinates below p and the curve equation satisfied. Compressed and hybrid points
 // reject. This applies to caller-supplied keys and decoded proof JWKs.
+/** @internal */
 export function validateEcPublicKey(rawKey: Uint8Array): void {
   assert(rawKey.length === 65, "es256: public key width must be 65 bytes");
   if (rawKey[0] !== 0x04) fail("es256: uncompressed SEC1 form required");
@@ -64,6 +69,7 @@ export function validateEcPublicKey(rawKey: Uint8Array): void {
 // Import a previously validated SEC1 key into the backend, recording its census fingerprint
 // only after success. Return the backend key or throw InvalidError. The pure arithmetic gates
 // precede this import; backend validation adds an independent check.
+/** @internal */
 export function importEcPublicKey(rawKey: Uint8Array, fingerprint: string): BackendPublicKey {
   assert(rawKey.length === 65, "es256: public key must be 65 bytes");
   try {
@@ -78,6 +84,7 @@ export function importEcPublicKey(rawKey: Uint8Array, fingerprint: string): Back
 // Verify the exact RFC 7515 signing input. Check raw 64-byte r || s width, integer ranges and
 // low-S before the backend. The backend consumes raw r || s; DER is invalid on the wire.
 // Backend exceptions map to InvalidError.
+/** @internal */
 export function es256Verify(
   message: Uint8Array,
   signature: Uint8Array,

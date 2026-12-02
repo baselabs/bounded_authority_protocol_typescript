@@ -113,6 +113,7 @@ export function jwkDecodePublic(input: Uint8Array, bounds: Bounds = MAXIMUM_BOUN
 
 // Spell the EC JWK for a raw 65-byte SEC1 point. This helper checks structure; the profile key
 // gates perform full curve validation.
+/** @internal */
 export function jwkFromPublicKey(rawKey: Uint8Array): EcPublic {
   assert(rawKey.length === 65, "jwk: public key width");
   return {
@@ -125,6 +126,7 @@ export function jwkFromPublicKey(rawKey: Uint8Array): EcPublic {
 
 // Encode exactly the required {crv, kty, x, y} members as JCS in lexicographic order to form
 // the RFC 7638 thumbprint preimage. See REQ3-HEADER-thumbprint.
+/** @internal */
 export function thumbprintPreimage(jwk: EcPublic): Uint8Array {
   const members = new Map<string, never>([
     ["crv", { t: "string", v: strUtf8(jwk.crv) } as never],
@@ -141,17 +143,20 @@ export function thumbprintPreimage(jwk: EcPublic): Uint8Array {
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md#suite-rules
  * @returns A canonical 43-character unpadded base64url SHA-256 thumbprint.
  * @throws InvalidError when the documented representation or resource limits are violated.
+ * @internal
  */
 export function thumbprint(jwk: EcPublic): string {
   return utf8Str(base64urlEncode(sha256(thumbprintPreimage(jwk))));
 }
 
 // Raw 32-byte thumbprint.
+/** @internal */
 export function thumbprintRaw(jwk: EcPublic): Uint8Array {
   return sha256(thumbprintPreimage(jwk));
 }
 
 // Raw 32-byte thumbprint directly from a raw 65-byte SEC1 public key.
+/** @internal */
 export function publicKeyThumbprintRaw(rawKey: Uint8Array): Uint8Array {
   return thumbprintRaw(jwkFromPublicKey(rawKey));
 }

@@ -49,6 +49,7 @@ export function typedProject(value: Tagged): Tagged {
 // Validate the operation as 1 to 128 printable ASCII bytes and hash the typed argument
 // projection with the selected major-specific domain separator. The request-digest algorithm is
 // otherwise shared across majors.
+/** @internal */
 export function requestDigest(operation: string, castArguments: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Uint8Array {
   return digestWithPrefix(REQUEST_PREFIX, operation, castArguments, bounds);
 }
@@ -56,6 +57,7 @@ export function requestDigest(operation: string, castArguments: Tagged, bounds: 
 // The major-independent digest core: SHA-256(prefix || JCS([operation, typed(cast_arguments)])).
 // The domain separator is the only per-major input (REQ1-SIGNING-digest-prefix; the v2 profile
 // uses BAP2-REQUEST\0 as defined in spec/bap-v2.md#substitutions).
+/** @internal */
 export function digestWithPrefix(
   prefix: Uint8Array,
   operation: string,
@@ -126,6 +128,7 @@ function countTaggedNodes(v: Tagged): number {
 
 // Base64url-encoded form (for comparison against proof.ba_req which is base64url). Returns
 // Ok<string> | Err.
+/** @internal */
 export function requestDigestB64url(operation: string, castArguments: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Result<string> {
   return trying(() => {
     const raw = requestDigest(operation, castArguments, bounds);

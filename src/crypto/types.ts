@@ -5,6 +5,7 @@ declare const brand: unique symbol;
 
 // An imported public key, opaque to everything but the backend that produced it. Raw bytes cannot
 // stand in for it (the brand is a unique symbol no value outside the backends can carry).
+/** @internal */
 export type BackendPublicKey = { readonly [brand]: "bap-backend-public-key" };
 
 /**

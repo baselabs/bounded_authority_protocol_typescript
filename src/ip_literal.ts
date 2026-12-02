@@ -1,6 +1,7 @@
 // Internal IP group parsing shared by identifier admission and target-URI normalization.
 // ipv6GroupShape preserves the normalizer's existing per-side IPv4-tail rule.
 // StringOrURI additionally requires a dotted group at the overall literal tail.
+/** @internal */
 export function isCanonicalIpv4(host: string): boolean {
   const octets = host.split(".");
   return (
@@ -9,6 +10,7 @@ export function isCanonicalIpv4(host: string): boolean {
   );
 }
 
+/** @internal */
 export function ipv6GroupShape(literal: string): boolean {
   const parts = literal.split("::");
   if (parts.length === 1) {

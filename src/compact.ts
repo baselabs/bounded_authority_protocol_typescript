@@ -7,6 +7,7 @@ import { signatureGate } from "./ed25519.js";
 // input is ASCII(base64url(protected) + "." + base64url(payload)); the signature segment is
 // excluded. See RFC 7515 and REQ1-SIGNING-exact-input.
 
+/** @internal */
 export interface CompactSegments {
   readonly protectedSegment: Uint8Array; // the raw base64url TEXT (not decoded)
   readonly payloadSegment: Uint8Array;
@@ -20,6 +21,7 @@ const DOT = 0x2e;
 
 // Parse + bound a compact input into 3 segments. Validates the segment count, bounds, canonical
 // base64url of each segment, and decodes protected + payload (signature kept raw after decode).
+/** @internal */
 export function parseCompact(input: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): CompactSegments {
   // Re-validate caller-supplied bounds (a hand-crafted Bounds can widen limits past MAXIMA,
   // bypassing boundsNew). Mirrors the reference's Bounds.coerce on every entry point.
@@ -59,6 +61,7 @@ const DOTB = new Uint8Array([DOT]);
 // Scan compact structure and bounds before ath/hash computation. The full decode path
 // separately checks base64url canonicality. This scan rejects malformed framing, wrong segment
 // counts and oversized inputs before hashing.
+/** @internal */
 export function scanCompact(input: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): void {
   const b = coerceBounds(bounds);
   if (input.length > resolve(b, "compact_bytes" as MaximaKey)) fail("compact: byte bound");
@@ -90,6 +93,7 @@ function concat(...parts: Uint8Array[]): Uint8Array {
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md#verification
  * @inline
  * @category Canonical bytes
+ * @internal
  */
 export type SigningInputKind = "grant" | "proof" | "local_loopback_http_proof" | "boundary_anchor" | "key_transition" | "role_attestation" | "holder_custody_attestation" | "content_assertion" | "content_assertion_es256";
 
@@ -113,6 +117,7 @@ export interface SigningInput {
 // keyless part of rule S1: canonical R, R not small-order, and S < L. It emits accepted bytes
 // unchanged without verifying signatures. The public facade then reparses the complete header
 // and payload for the selected kind. All Ed25519 profiles share this assembler. See erratum 3.
+/** @internal */
 export function assembleSegments(input: SigningInput, signature: Uint8Array): Result<Uint8Array> {
   return trying(() => {
     const KINDS: SigningInputKind[] = ["grant", "proof", "local_loopback_http_proof", "boundary_anchor", "key_transition", "role_attestation", "holder_custody_attestation", "content_assertion"];
@@ -128,6 +133,7 @@ export function assembleSegments(input: SigningInput, signature: Uint8Array): Re
 // Low-level ES256 assembly enforces the 64-byte width. The public major-3 facade separately
 // enforces canonical raw big-endian r || s and low-S. This signature representation differs
 // from Ed25519 R || S.
+/** @internal */
 export function assembleSegmentsEs256(input: SigningInput, signature: Uint8Array): Result<Uint8Array> {
   return trying(() => {
     const KINDS: SigningInputKind[] = ["grant", "proof", "boundary_anchor", "key_transition", "content_assertion_es256"];

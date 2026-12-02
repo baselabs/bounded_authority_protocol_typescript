@@ -201,6 +201,7 @@ export function thumbprintRaw(jwk: OkpPublic): Uint8Array {
 // exactly the RFC 7638 required members of its key type, as own string keys, and nothing else (no
 // private `d`, no `alg`, no other member). Returns each member read exactly once. Shared with
 // ec_jwk.ts.
+/** @internal */
 export function readMembers(jwk: object, members: readonly string[]): Record<string, unknown> {
   if (jwk === null || typeof jwk !== "object") fail("jwk: object required");
   try {
@@ -242,6 +243,7 @@ export function publicKeyThumbprintRaw(rawKey: Uint8Array): Uint8Array {
 // acceptance. For censuses, corpus generators and deny-list fingerprinting only (a weak key must still
 // be nameable there). It is internal (not exported from the package index) and is never used on a verify
 // path; test/strict-ed25519-jwk.test.ts pins its callers.
+/** @internal */
 export function thumbprintDigestUnchecked(rawKey: Uint8Array): Uint8Array {
   assert(rawKey.length === 32, "jwk: public key width");
   return sha256(preimageOf(uncheckedJwk(rawKey)));
