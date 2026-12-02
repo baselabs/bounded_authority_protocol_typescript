@@ -62,7 +62,10 @@ test("development API coverage cannot enter the Pages artifact", () => {
   const releaseCheck = pipeline.indexOf('"test:network:pages"');
   assert.ok(releaseBuild >= 0 && releaseCheck > releaseBuild, "Pages checks the released API after building it from the tag");
   assert.ok(!pages.includes("api-development"));
-  assert.ok(!release.includes("buildDocumentation"));
-  assert.ok(release.includes('join(release, "typedoc.json")'));
+  assert.equal(scripts["docs:api"], "node tools/build-docs.mjs");
+  assert.equal(scripts["docs:api:release"], "node tools/build-release-api.mjs");
+  assert.match(release, /const out = resolve\(positionals\[0\] \?\? join\(root, "site-dist\/api"\)\)/);
+  assert.match(development, /readJson\(join\(source, "typedoc\.json"\)\)/);
+  assert.match(development, /cpSync\(join\(source, "docs"\), join\(scratch, "docs"\)/);
   assert.ok(workflow.jobs.verify!.steps.some((step) => step.run === "pnpm docs:api"));
 });

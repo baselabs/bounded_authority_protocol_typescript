@@ -129,14 +129,15 @@ test("the finishing run retains all consumer release assets, including while app
   assert.match(assets, /path: \|\n            artifacts\/package\.tgz\n            artifacts\/SHA256SUMS\n/);
   assert.match(assets, /if-no-files-found: error/);
   assert.doesNotMatch(publication, /gh release|softprops\/action-gh-release|tags:/);
-  for (const file of ["README.md", "SECURITY.md"]) {
-    const guide = read(file);
-    assert.match(guide, /npm registry provenance/);
-    assert.match(guide, /\[GitHub release\]\(https:\/\/github\.com\/baselabs\/[^)]+\/releases\)/);
-    assert.match(guide, /`v<version>`/);
-    assert.match(guide, /`baselabs_bounded_authority_protocol_verifier-v<version>`/);
-    assert.match(guide, /sha256sum --check SHA256SUMS/);
-  }
+});
+
+test("the package verification guide identifies the release assets and how to verify them", () => {
+  const guide = read("docs/how-to/verify-package.md");
+  assert.match(guide, /`npm audit signatures`/);
+  assert.match(guide, /`package\.tgz` and `SHA256SUMS`/);
+  assert.match(guide, /\[GitHub release\]\(https:\/\/github\.com\/baselabs\/bounded_authority_protocol_typescript\/releases\)/);
+  assert.match(guide, /\[changelog\]\(\.\.\/\.\.\/CHANGELOG\.md\)/);
+  assert.match(guide, /`sha256sum --check SHA256SUMS`/);
 });
 
 test("qualified keeps its exact check name and requires every candidate job", () => {

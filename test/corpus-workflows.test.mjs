@@ -133,9 +133,13 @@ test("commit API and badge paths cannot query owning-package registry metadata o
   assert.match(builder, /"--no-hardlinks", "--no-tags", "--no-checkout", root, release/);
   assert.match(builder, /"checkout", "--quiet", "--detach", commit/);
   assert.match(render, /released.packageManager, "install", "--frozen-lockfile", "--ignore-scripts"/);
-  assert.match(render, /join\(release, "node_modules\/typedoc\/bin\/typedoc"\)/);
-  assert.match(render, /run\(process.execPath, \[typedoc\], release\)/);
+  assert.match(render, /buildDocumentation\(\{\s*source: release,\s*out,\s*channel: source,/);
   assert.match(render, /sourceLinkTemplate.*\/blob\/\$\{commit\}/);
+  const renderer = read("tools/build-docs.mjs");
+  assert.doesNotMatch(renderer, /(?:run|spawnSync)\("npm"|ls-remote|refs\/tags|--branch/);
+  assert.match(renderer, /const typedoc = join\(source, "node_modules\/typedoc\/bin\/typedoc"\)/);
+  assert.match(renderer, /assert\.ok\(existsSync\(typedoc\),/);
+  assert.match(renderer, /spawnSync\(process.execPath, \[typedoc, "--options", config\], \{\s*cwd: source,/);
   const checks = read("test/released-api.pages.ts");
   assert.match(checks, /BAP_SITE_SOURCE \?\? "release"/);
   assert.match(checks, /skip: source !== "release"/);
