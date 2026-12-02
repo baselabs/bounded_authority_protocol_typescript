@@ -65,7 +65,7 @@ See [CHANGELOG.md](../../CHANGELOG.md) for the complete historical changes.
 2.0.0 carries one change: the protocol's erratum 6, the selector float-zero
 soundness repair. The exports, the types, the error shape and every other verdict are 1.0.0's,
 and no wire contract-major changes. It is a package major only because 1.0.0 promised one for any
-verdict change ([Changelog](../../CHANGELOG.md#200---2026-11-10)).
+verdict change ([Changelog](../../CHANGELOG.md)).
 
 ## What changes
 

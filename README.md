@@ -38,9 +38,8 @@ npm install @bounded-authority-protocol/verifier
 
 ## Verify one grant
 
-Run this TypeScript module in an ESM project. It uses throwaway keys to produce a grant and
-checks it from the receiver's side. The [runtime compatibility page](docs/topics/compatibility.md)
-lists the requirements for running a TypeScript file directly.
+Save this module as `quickstart.ts` and run `node quickstart.ts` in an ESM project. It uses
+throwaway keys to produce a grant and checks it from the receiver's side.
 
 ```ts
 import assert from "node:assert/strict";
