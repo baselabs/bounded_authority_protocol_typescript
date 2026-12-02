@@ -15,38 +15,42 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  toolchain:
-    name: shared toolchain reader
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      nodejs: ${{ steps.pins.outputs.nodejs }}
-      nodejs_lanes: ${{ steps.pins.outputs.nodejs_lanes }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check the shared toolchain reader
-        run: scripts/toolchain.sh --self-test
-      - name: Read exact runtime pins
-        id: pins
-        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+env:
+  NODE_OPTIONS: --test-reporter=tap
 
-  secrets:
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 9s.
-    name: secret scan (full history and sensitivity)
+jobs:
+  gate:
+    name: Edit-computable checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 5 # Provisional: predecessor setup/checks 87s + 213s margin, runs 46714463352, 44368371784 and 46575953214.
+    outputs:
+      nodejs_lanes: ${{ steps.pins.outputs.nodejs_lanes }}
+      node_versions: ${{ steps.matrix.outputs.versions }}
     steps:
       - name: Check out complete history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Read exact Python pin
+
+      - name: Read exact runtime pins
         id: pins
+        shell: bash
         run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.pins.outputs.nodejs }}
+          package-manager-cache: false
+      - name: Refuse a different Node version
+        run: scripts/toolchain.sh --installed nodejs=${{ steps.pins.outputs.nodejs }}
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ steps.pins.outputs.deno }}
+      - name: Refuse a different Deno version
+        run: scripts/toolchain.sh --installed deno=${{ steps.pins.outputs.deno }}
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -55,23 +59,37 @@ jobs:
           allow-prereleases: false
       - name: Refuse a different Python version
         run: scripts/toolchain.sh --installed python=${{ steps.pins.outputs.python }}
-      - name: Test local identifier hooks
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ steps.pins.outputs.uv }}
+          python-version: ${{ steps.pins.outputs.python }}
+          enable-cache: false
+          save-cache: false
+      - name: Refuse a different uv version
+        run: scripts/toolchain.sh --installed uv=${{ steps.pins.outputs.uv }} python=${{ steps.pins.outputs.python }}
+      - name: Activate the declared pnpm with Corepack
         run: |
-          command -v git >/dev/null
-          python3 scripts/test_private_identifier_guard.py
-      - name: Install verified Gitleaks 8.30.1
+          manager="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
+          case "$manager" in pnpm@[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Declare an exact pnpm packageManager"; exit 1 ;; esac
+          corepack enable
+          corepack prepare "$manager" --activate
+          pnpm_version=$(pnpm --version)
+          test "pnpm@$pnpm_version" = "$manager"
+      - name: Read the Node version matrix
+        id: matrix
+        env:
+          NODE_PRIMARY: ${{ steps.pins.outputs.nodejs }}
+          NODE_LANES: ${{ steps.pins.outputs.nodejs_lanes }}
         run: |
-          scripts/install_gitleaks.sh "$RUNNER_TEMP/gitleaks-bin"
-          echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
-      - name: Verify scanner sensitivity and checksum rejection
-        run: |
-          scripts/install_gitleaks.sh --check
-          scripts/secret_scan.sh --check
-      - name: Scan merge-aware history
-        run: scripts/secret_scan.sh --history
+          versions="$(jq -cn --arg primary "$NODE_PRIMARY" --argjson lanes "$NODE_LANES" '[$primary] + $lanes')"
+          printf 'versions=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      - name: Run edit-computable checks
+        run: bash scripts/quality_gate.sh
 
   corpus-artifact:
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 18s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 23s + 277s margin, run 44304549882.
     name: vendored corpus equals its certified artifact
     runs-on: ubuntu-24.04
     steps:
@@ -103,28 +121,17 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Compare the pinned Hex release or immutable candidate commit archive.
       - name: Compare the source artifact with the vendored corpus
-        run: node scripts/check-corpus.mjs ci
-      - name: Require released corpus provenance for promotion to main
-        run: node scripts/check-corpus.mjs offline --main
+        run: pnpm check:corpus:artifact
 
-  verify:
-    needs: toolchain
-    timeout-minutes: 6 # Run 44312164032: slowest green lane 160s; twice that.
-    name: typecheck, lint, license, unit, conformance (contract majors, sibling profiles, strict Ed25519, producer canonicality, selector float-zero; node and portable backends) on Node line ${{ matrix.node-line }}
+  verify-build:
+    needs: gate
+    name: Verifier build on Node ${{ matrix.node-version }}
+    timeout-minutes: 4 # Provisional: predecessor steps 26s + 214s margin, run 46575953214.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
-        # Read compatibility versions first, then add the primary with its existing check name.
-        # Verdicts must be identical: strict Ed25519 gates every verify before the backend,
-        # so a platform OpenSSL difference cannot change a verdict.
-        node-version: ${{ fromJSON(needs.toolchain.outputs.nodejs_lanes) }}
-        include:
-          - node-line: nodejs-next
-          - os: ubuntu-24.04
-            node-version: ${{ needs.toolchain.outputs.nodejs }}
-            node-line: nodejs
-    runs-on: ${{ matrix.os }}
+        node-version: ${{ fromJSON(needs.gate.outputs.node_versions) }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -155,83 +162,187 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Check complete snapshot and documentation offline
-        run: pnpm check:corpus
+      - name: Build the verifier once for this Node line
+        run: pnpm build
+      - name: Build versioned API reference (warnings are errors)
+        run: pnpm docs:api
+      - name: Browser bundle guard
+        run: pnpm guard:browser
+      - name: Measure browser bundle sizes
+        env:
+          NODE_VERSION: ${{ matrix.node-version }}
+        run: pnpm size:measure "$RUNNER_TEMP/bundle-sizes-$NODE_VERSION.json"
+      - name: Upload the built verifier
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-dist-${{ matrix.node-version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Upload the measured bundle sizes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-size-${{ matrix.node-version }}
+          path: ${{ runner.temp }}/bundle-sizes-${{ matrix.node-version }}.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  verify:
+    needs: [gate, verify-build]
+    name: Verifier tests on Node ${{ matrix.node-version }} (${{ matrix.backend }} ${{ matrix.shard }}/2)
+    timeout-minutes: 4 # Provisional: full portable step 112s + 128s for setup and margin, run 46575953214.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(needs.gate.outputs.node_versions) }}
+        backend: [node, portable]
+        shard: [1, 2]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read exact runtime pins
+        id: pins
+        shell: bash
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      - name: Refuse a different Node version
+        run: scripts/toolchain.sh --installed nodejs=${{ matrix.node-version }}
+      - name: Activate the declared pnpm with Corepack
+        run: |
+          manager="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
+          case "$manager" in pnpm@[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Declare an exact pnpm packageManager"; exit 1 ;; esac
+          corepack enable
+          corepack prepare "$manager" --activate
+          pnpm_version=$(pnpm --version)
+          test "pnpm@$pnpm_version" = "$manager"
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Download the verifier built for this Node line
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-dist-${{ matrix.node-version }}
+          path: dist
+          digest-mismatch: error
+      - name: Run this Node test shard
+        env:
+          BACKEND: ${{ matrix.backend }}
+          SHARD: ${{ matrix.shard }}
+        run: pnpm test:shard "$BACKEND" "$SHARD/2"
+
+  profiles:
+    needs: gate
+    name: Conformance profiles on Node ${{ matrix.node-version }}
+    timeout-minutes: 4 # Provisional: predecessor steps 35s + 205s margin, run 46575953214.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(needs.gate.outputs.node_versions) }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read exact runtime pins
+        id: pins
+        shell: bash
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      - name: Refuse a different Node version
+        run: scripts/toolchain.sh --installed nodejs=${{ matrix.node-version }}
+      - name: Activate the declared pnpm with Corepack
+        run: |
+          manager="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
+          case "$manager" in pnpm@[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Declare an exact pnpm packageManager"; exit 1 ;; esac
+          corepack enable
+          corepack prepare "$manager" --activate
+          pnpm_version=$(pnpm --version)
+          test "pnpm@$pnpm_version" = "$manager"
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
 
       - name: Normative specification anchors (fail closed)
         run: pnpm test:network
-
-      - name: Typecheck (strict)
-        run: pnpm typecheck
-
-      - name: Build
-        run: pnpm build
-
-      - name: Build versioned API reference (warnings are errors)
-        run: pnpm docs:api
-
-      - name: Browser typecheck (src/ and the browser lane page, DOM + ES2022, no ambient types)
-        run: pnpm typecheck:browser
-
-      - name: Lint (incl. library-path purity and browser-safety rules)
-        run: pnpm lint
-
-      - name: Browser bundle guard (portable backend only; no unresolved globals, eval or Function constructor)
-        run: pnpm guard:browser
-
-      - name: Browser bundle size within budget (tools/bundle-size-budget.json)
-        run: pnpm size
-
-      - name: License check (the three @noble runtime dependencies and their transitive ones)
-        run: pnpm license-check
-
-      - name: Unit + struct + facade corpus-vector tests
-        run: pnpm test
-
-      - name: Permissiveness mutation-gate
-        run: pnpm test:permissiveness
-
-      - name: Check conformance for vendored v1 snapshot
-        run: pnpm conformance
-
-      - name: Check conformance for vendored v2 snapshot
-        run: pnpm conformance:v2
-
-      - name: Check conformance for vendored v3 snapshot
-        run: pnpm conformance:v3
-
-      - name: Check conformance for vendored role-attestation profile snapshot
-        run: pnpm conformance:role-attestation
-
-      - name: Check conformance for vendored content-assertion profile snapshot
-        run: pnpm conformance:content-assertion
-
-      - name: Check conformance for vendored strict Ed25519 snapshot
-        run: pnpm conformance:strict-ed25519
-
-      - name: Check conformance for vendored StringOrURI snapshot
-        run: pnpm conformance:string-or-uri
-
-      - name: Check conformance for vendored local-loopback HTTP profile snapshot
-        run: pnpm conformance:local-loopback-http
-
-      - name: Check conformance for vendored producer-canonicality snapshot
-        run: pnpm conformance:producer-canonicality
-
-      - name: Check conformance for vendored selector-float-zero snapshot
-        run: pnpm conformance:selector-float-zero
-
-      - name: Candidate profile conformance
-        run: pnpm conformance:content-assertion-es256 && pnpm conformance:authenticated-operations && pnpm conformance:action-approval && pnpm conformance:holder-custody-attestation
-
-      - name: Unit + permissiveness under the portable backend (--conditions=bap-portable)
-        run: pnpm test:portable
-
-      - name: Check conformance for every corpus under the portable backend (verdict digests equal the node backend's)
+      - name: Verify every corpus with the Node backend
+        run: pnpm conformance:all
+      - name: Verify every corpus with the portable backend
         run: pnpm conformance:portable
 
+  bundle-budget:
+    needs: verify-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3 # Provisional: predecessor size step 4s + 176s for setup and margin, run 46754863359.
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read exact runtime pins
+        id: pins
+        shell: bash
+        run: scripts/toolchain.sh >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.pins.outputs.nodejs }}
+          package-manager-cache: false
+      - name: Refuse a different Node version
+        run: scripts/toolchain.sh --installed nodejs=${{ steps.pins.outputs.nodejs }}
+      - name: Activate the declared pnpm with Corepack
+        run: |
+          manager="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
+          case "$manager" in pnpm@[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Declare an exact pnpm packageManager"; exit 1 ;; esac
+          corepack enable
+          corepack prepare "$manager" --activate
+          pnpm_version=$(pnpm --version)
+          test "pnpm@$pnpm_version" = "$manager"
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Download the measurements from every Node line
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verify-size-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/bundle-sizes
+          digest-mismatch: error
+      - name: Check every Node line against the bundle budgets
+        env:
+          NODE_PRIMARY: ${{ steps.pins.outputs.nodejs }}
+          NODE_LANES: ${{ steps.pins.outputs.nodejs_lanes }}
+        run: |
+          lanes="$(jq -r --arg primary "$NODE_PRIMARY" '[$primary] + . | .[]' <<< "$NODE_LANES")"
+          while IFS= read -r version; do
+            printf 'Checking bundle sizes measured on Node %s\n' "$version"
+            pnpm size:check "$RUNNER_TEMP/bundle-sizes/bundle-sizes-$version.json"
+          done <<< "$lanes"
+
   runtimes:
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 32s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 81s + 219s margin, run 40713687817.
     # Deno and Bun resolve the package's "#crypto" import under their own conditions (deno, bun) to the
     # portable backend; each lane asserts BACKEND_ID first, then every corpus's verdicts against the pins
     # and against Node case by case.
@@ -289,16 +400,14 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Check complete snapshot and documentation offline
-        run: pnpm check:corpus
-
       - name: Conformance lane (builds first)
         env:
           BAP_RUNTIMES: ${{ matrix.runtime }}
         run: pnpm test:runtimes
 
   package:
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 108s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 104s + 196s margin, run 46879970152 (packed consumer job after release read-back moved out).
     # The packed tarball as a consumer receives it: typecheck with skipLibCheck false under each
     # resolution, lib and condition set, the leaked-type red-proof, and the installed package run on
     # Node (both backends), Deno and Bun, including the closed deep-import surface (every deep path refuses).
@@ -348,14 +457,12 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Check complete snapshot and documentation offline
-        run: pnpm check:corpus
-
       - name: Packed tarball checks (builds first)
         run: pnpm test:tarball
 
   browser-conformance:
-    timeout-minutes: 5 # Run 44211491286: slowest green lane 73s in the pinned Playwright image.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 86s + 214s margin, run 46145588241 (pinned image, excludes retired browser downloads).
     # Real engines through Playwright under the strict CSP (an engine axis, not an OS axis: Linux only).
     # Linux WebKit is evidence for this pure-JS verifier only, never for Safari.
     name: browser conformance lane on ${{ matrix.engine }}
@@ -408,20 +515,17 @@ jobs:
           actual="$(node -p 'require("playwright/package.json").version')"
           test "$actual" = "$expected" || { echo "::error::Installed Playwright $actual differs from container image Playwright $expected; update the lockfile and image together"; exit 1; }
 
-      - name: Check complete snapshot and documentation offline
-        run: pnpm check:corpus
-
       - name: Browser conformance lane (builds first)
         env:
           BAP_BROWSERS: ${{ matrix.engine }}
         run: pnpm test:browser
 
   supply-chain:
-    needs: toolchain
+    needs: gate
     strategy:
       matrix:
-        node-version: ${{ fromJSON(needs.toolchain.outputs.nodejs_lanes) }}
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 26s.
+        node-version: ${{ fromJSON(needs.gate.outputs.nodejs_lanes) }}
+    timeout-minutes: 5 # Slowest green 31s + 269s margin, run 46715697380 (compatibility-matrix job).
     # Registry signatures and provenance attestations of every installed package (CI and release).
     # Runs on the Node compatibility lane: npm 10 (Node 22) does not apply package.json overrides
     # through pnpm's linked packages, so it looks up this unpublished version; npm 11.18 and later do.
@@ -464,7 +568,8 @@ jobs:
         run: npm audit signatures
 
   dependency-currency:
-    timeout-minutes: 5 # Run 44123105381: slowest green lane 20s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 24s + 276s margin, run 44039148658.
     # Verify latest-first dependency currency. A property of the
     # manifest + lockfile, so it is proven once per run, not once per OS lane.
     name: dependency currency (latest-first)
@@ -500,10 +605,11 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Dependency currency (classified exit; unverified never passes)
-        run: node tools/check-currency.mjs
+        run: pnpm check:currency
 
   site:
-    timeout-minutes: 5 # Run 44664305664: green job 29s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 37s + 263s margin, run 46754863359.
     # Qualify the complete site from HEAD, without owning-package registry metadata or tags.
     # Use a frozen install before any library build; Pages selects the npm-latest release instead.
     name: Pages build and checks
@@ -542,7 +648,8 @@ jobs:
         run: pnpm site --source=commit
 
   notebooks-local:
-    timeout-minutes: 5 # Run 44312164032: green job 34s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 43s + 257s margin, run 44368371784 (includes predecessor format step).
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -551,16 +658,12 @@ jobs:
           persist-credentials: false
       - name: Install exact notebook toolchain and frozen dependencies
         uses: ./.github/actions/notebook-tools
-      # deno fmt --check misreports notebooks on a cold cache; compare the formatted bytes.
-      - name: Refuse unformatted notebook cells
-        run: |
-          deno fmt docs/notebooks/*.ipynb
-          git diff --exit-code -- docs/notebooks
       - name: Execute notebooks against the inspected packed candidate
         run: pnpm notebooks:local
 
   durable-replay:
-    timeout-minutes: 5 # Run 44312164032: green job 20s.
+    needs: gate
+    timeout-minutes: 5 # Slowest green 24s + 276s margin, run 44389747040.
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -594,9 +697,23 @@ jobs:
 
   qualified:
     if: always()
-    needs: [toolchain, secrets, corpus-artifact, verify, runtimes, package, browser-conformance, supply-chain, dependency-currency, site, notebooks-local, durable-replay]
+    needs:
+      - gate
+      - corpus-artifact
+      - verify-build
+      - verify
+      - profiles
+      - bundle-budget
+      - runtimes
+      - package
+      - browser-conformance
+      - supply-chain
+      - dependency-currency
+      - site
+      - notebooks-local
+      - durable-replay
     runs-on: ubuntu-24.04
-    timeout-minutes: 5 # Run 44312164032: green job 18s.
+    timeout-minutes: 5 # Slowest green 18s + 282s margin, run 44312164032.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

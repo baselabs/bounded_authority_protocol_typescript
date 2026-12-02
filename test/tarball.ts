@@ -93,17 +93,6 @@ function typecheck(moduleResolution: "NodeNext" | "Bundler", lib: string[], cust
   return ts.getPreEmitDiagnostics(program).map((d) => `${d.file?.fileName.replace(consumer, "") ?? ""} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
 }
 
-test("the manifest declares the exports map, the imports conditions and no side effects", () => {
-  assert.equal(MANIFEST.sideEffects, false);
-  assert.deepEqual(MANIFEST.exports, {
-    ".": { types: "./dist/src/index.d.ts", default: "./dist/src/index.js" },
-    "./package.json": "./package.json",
-    "./dist/src/crypto/*": null,
-  });
-  const crypto = (MANIFEST.imports as Record<string, Record<string, unknown>>)["#crypto"]!;
-  assert.deepEqual(Object.keys(crypto), ["bap-portable", "deno", "bun", "workerd", "worker", "node", "types", "default"]);
-});
-
 test("the tarball ships the built backends and integrator sources, with no library source", () => {
   const files = run("tar", ["-tzf", tarball], scratch).split("\n").filter(Boolean);
   for (const f of ["package/dist/src/crypto/node.js", "package/dist/src/crypto/portable.js", "package/dist/src/crypto/backend.d.ts", "package/dist/src/index.d.ts"]) {

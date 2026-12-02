@@ -5,7 +5,7 @@
 // tools/bundle-size-budget.json. The budgets were set at the first measurement plus 10%; raising one
 // is a deliberate, reviewed edit of that file. test/bundle-size.ts red-proofs the gate.
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -18,6 +18,18 @@ export const SHAPES = {
   "{ v3 }": 'export { v3 } from "./dist/src/index.js";',
   "{ checkEnvelope } (v1)": 'export { checkEnvelope } from "./dist/src/index.js";',
 };
+
+export function readBudgets() {
+  const { budgets } = JSON.parse(readFileSync(BUDGET_FILE, "utf8"));
+  for (const shape of Object.keys(SHAPES)) {
+    const budget = budgets[shape];
+    if (!budget || !Number.isSafeInteger(budget.min) || budget.min <= 0 ||
+        !Number.isSafeInteger(budget.gzip) || budget.gzip <= 0) {
+      throw new Error(`bundle-size: missing or invalid budget for ${shape}`);
+    }
+  }
+  return budgets;
+}
 
 export async function measure() {
   const out = {};
@@ -37,18 +49,35 @@ export async function measure() {
 // a failure too: the gate never passes an unbudgeted measurement.
 export function overBudget(measured, budget) {
   const problems = [];
-  for (const [shape, m] of Object.entries(measured)) {
+  for (const shape of Object.keys(SHAPES)) {
+    const m = measured[shape];
+    if (!m || !Number.isSafeInteger(m.min) || m.min <= 0 || !Number.isSafeInteger(m.gzip) || m.gzip <= 0) {
+      problems.push(`${shape}: missing or invalid measurement`);
+      continue;
+    }
     const b = budget[shape];
     if (!b) { problems.push(`${shape}: no budget`); continue; }
     if (m.min > b.min) problems.push(`${shape}: ${m.min} minified bytes > budget ${b.min}`);
     if (m.gzip > b.gzip) problems.push(`${shape}: ${m.gzip} gzip bytes > budget ${b.gzip}`);
+  }
+  for (const shape of Object.keys(measured)) {
+    if (!Object.hasOwn(SHAPES, shape)) problems.push(`${shape}: unexpected measurement`);
   }
   return problems;
 }
 
 async function main() {
   const measured = await measure();
-  const budget = JSON.parse(readFileSync(BUDGET_FILE, "utf8")).budgets;
+  const args = process.argv.slice(2);
+  if (args.length !== 0) {
+    const [flag, file] = args;
+    if (flag !== "--measure" || !file || args.length !== 2) {
+      throw new Error("usage: node tools/bundle-size.mjs [--measure OUTPUT.json]");
+    }
+    writeFileSync(file, JSON.stringify(measured) + "\n");
+    return;
+  }
+  const budget = readBudgets();
   for (const [shape, m] of Object.entries(measured)) {
     console.log(`bundle-size: ${shape}: ${m.min} B minified, ${m.gzip} B gzip (budget ${budget[shape]?.min ?? "none"} / ${budget[shape]?.gzip ?? "none"})`);
   }

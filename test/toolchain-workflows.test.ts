@@ -32,7 +32,7 @@ test("the shared toolchain reader has its required bytes and executable mode", (
   assert.equal(createHash("sha256").update(readFileSync(reader)).digest("hex"),
     "25bbfa023b7f031256428b498fe300fcc460988fea81277072355e4c0d933764");
   assert.equal(statSync(reader).mode & 0o777, 0o755);
-  assert.ok(ci.jobs.toolchain!.steps.some((step) => step.run === "scripts/toolchain.sh --self-test"));
+  assert.match(readFileSync(new URL("../scripts/quality_gate.sh", import.meta.url), "utf8"), /^run scripts\/toolchain\.sh --self-test$/m);
 });
 
 test("every runtime setup uses shared outputs and refuses a different installed version", () => {
@@ -84,26 +84,21 @@ test("every runtime setup uses shared outputs and refuses a different installed 
   assert.ok(checked > 0, "runtime setup actions must be checked");
 });
 
-test("Node compatibility versions drive the matrix while existing check names stay stable", () => {
-  const toolchain = ci.jobs.toolchain!;
-  assert.deepEqual(toolchain.outputs, {
-    nodejs: primary,
+test("Node compatibility versions drive the build, test, profile and audit matrices", () => {
+  const gate = ci.jobs.gate!;
+  assert.deepEqual(gate.outputs, {
     nodejs_lanes: "${{ steps.pins.outputs.nodejs_lanes }}",
+    node_versions: "${{ steps.matrix.outputs.versions }}",
   });
-  const verify = ci.jobs.verify!;
-  assert.equal(verify.needs, "toolchain");
-  assert.deepEqual(verify.strategy!.matrix, {
-    os: ["ubuntu-24.04"],
-    "node-version": "${{ fromJSON(needs.toolchain.outputs.nodejs_lanes) }}",
-    include: [
-      { "node-line": "nodejs-next" },
-      { os: "ubuntu-24.04", "node-version": "${{ needs.toolchain.outputs.nodejs }}", "node-line": "nodejs" },
-    ],
-  });
+  for (const name of ["verify-build", "profiles", "verify"]) {
+    const job = ci.jobs[name]!;
+    assert.ok([job.needs].flat().includes("gate"));
+    assert.equal(job.strategy!.matrix["node-version"], "${{ fromJSON(needs.gate.outputs.node_versions) }}");
+  }
   const audit = ci.jobs["supply-chain"]!;
-  assert.equal(audit.needs, "toolchain");
+  assert.equal(audit.needs, "gate");
   assert.deepEqual(audit.strategy!.matrix, {
-    "node-version": "${{ fromJSON(needs.toolchain.outputs.nodejs_lanes) }}",
+    "node-version": "${{ fromJSON(needs.gate.outputs.nodejs_lanes) }}",
   });
   const auditSetup = audit.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
   assert.equal(auditSetup?.with?.["node-version"], lane);

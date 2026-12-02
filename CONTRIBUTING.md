@@ -12,8 +12,10 @@ candidate lane before the landing tool advances the default branch.
 ## Qualification commands
 
 ```bash
+pnpm quality [BASE_REF]       # edit checks and proofs selected by the merge-base diff
 pnpm install --frozen-lockfile
-pnpm typecheck && pnpm build && pnpm lint && pnpm license-check
+pnpm typecheck && pnpm build
+pnpm check:package           # package metadata, source targets and direct dependency usage
 pnpm docs:api                # strict TypeDoc reference in build-docs/api, stamped with package version
 pnpm site --source=commit    # complete qualification site from HEAD, independent of own registry state
 pnpm site                    # Pages site from npm latest, including release and version checks
@@ -47,6 +49,10 @@ pnpm check:currency          # dependency-currency gate (latest-first)
 pnpm test:readback           # post-publish read-back
 pnpm readback <version> --sha256 <hex>  # read back a release: registry, bytes, provenance, signatures, fresh consumers
 ```
+
+Run the covering command in the qualification environment with the pinned tools and full Git
+history. It uses the same edit checks as the `gate` job. Qualification then runs every proof,
+including both Node versions, both verifier backends, and each Deno, Bun, and browser lane.
 
 TypeDoc discovers entry points from `package.json`'s `exports` map; `typedoc.json` deliberately
 leaves `entryPoints` unset so a new public subpath cannot bypass documentation coverage.

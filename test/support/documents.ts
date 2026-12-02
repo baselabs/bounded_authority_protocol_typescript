@@ -2,7 +2,7 @@
 // handles nested lists, blockquotes, tilde fences, longer closers and indented code blocks.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import MarkdownIt from "markdown-it";
 import ts from "typescript";
@@ -12,7 +12,7 @@ export type { Token } from "markdown-it";
 export const markdown = new MarkdownIt("commonmark", { html: true });
 export function filesUnder(dir: string): string[] {
   return execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8" })
-    .split("\0").filter(Boolean).map((file) => join(dir, file)).sort((a, b) => a.localeCompare(b));
+    .split("\0").filter(Boolean).map((file) => join(dir, file)).filter(existsSync).sort((a, b) => a.localeCompare(b));
 }
 export function docFiles(root: string): string[] {
   return filesUnder(root).filter((path) => path.endsWith(".md") && !["AGENTS.md", "CLAUDE.md"].includes(path.split("/").at(-1)!));

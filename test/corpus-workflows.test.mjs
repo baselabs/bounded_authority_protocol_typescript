@@ -10,7 +10,7 @@ const owners = `contains(fromJSON('["corepay","palermo-git"]'), github.actor) &&
 test("candidate CI checks the named artifact and dispatch publication enforces freshness", () => {
   const ci = workflow("ci"), publish = workflow("publish");
   const ciRun = commands(ci.jobs["corpus-artifact"]);
-  assert.match(ciRun, /check-corpus.mjs ci\n[\s\S]*check-corpus.mjs offline --main/);
+  assert.match(ciRun, /pnpm check:corpus:artifact/);
   assert.doesNotMatch(ciRun, /check:corpus:release|check-corpus.mjs (release|adopt)/);
   assert.deepEqual(ci.on, {push: {branches: ["kci/**"]}});
   assert.equal(ci.jobs.qualified.if, "always()");
@@ -148,9 +148,13 @@ test("commit API and badge paths cannot query owning-package registry metadata o
   assert.match(checks, /GIT_ALLOW_PROTOCOL: "file"/);
 });
 
-test("every conformance lane checks complete snapshot self-consistency offline", () => {
-  for (const name of ["verify", "runtimes", "package", "browser-conformance"]) {
-    assert.ok(workflow("ci").jobs[name].steps.some(s => s.run === "pnpm check:corpus"), name);
+test("every conformance lane depends on the complete offline corpus check", () => {
+  const ci = workflow("ci");
+  const gate = readFileSync(new URL("../scripts/quality_gate.sh", import.meta.url), "utf8");
+  assert.match(commands(ci.jobs.gate), /bash scripts\/quality_gate\.sh/);
+  assert.match(gate, /^run pnpm check:corpus --main$/m);
+  for (const name of ["verify", "profiles", "runtimes", "package", "browser-conformance", "corpus-artifact"]) {
+    assert.ok([ci.jobs[name].needs].flat().includes("gate"), name);
   }
 });
 
@@ -171,9 +175,13 @@ test("every dependency install uses Corepack's declared pnpm without a cache wri
 });
 
 test("CI installs pinned checksum-verified gitleaks and scans full history", () => {
-  const steps = workflow("ci").jobs.secrets.steps;
-  assert.equal(steps[0].with["fetch-depth"], 0);
-  const run = commands(workflow("ci").jobs.secrets);
-  assert.match(run, /scripts\/install_gitleaks.sh/);
-  assert.match(run, /secret_scan.sh --check/); assert.match(run, /secret_scan.sh --history/);
+  const gate = workflow("ci").jobs.gate;
+  assert.equal(gate.steps[0].with["fetch-depth"], 0);
+  assert.match(commands(gate), /bash scripts\/quality_gate\.sh/);
+  const script = readFileSync(new URL("../scripts/quality_gate.sh", import.meta.url), "utf8");
+  assert.match(script, /scripts\/install_gitleaks.sh/);
+  assert.match(script, /install_gitleaks.sh --check/);
+  assert.match(script, /^run pnpm secrets$/m);
+  const scan = readFileSync(new URL("../scripts/secret_scan.sh", import.meta.url), "utf8");
+  assert.match(scan, /local\) run_check; history_scan; staged_scan; unstaged_scan/);
 });

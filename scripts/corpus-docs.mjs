@@ -26,7 +26,7 @@ export function rewriteCorpusSummary(root, files, source) {
 }
 export function assertDocumentation(root, files, source, paths) {
   if (paths === undefined) {
-    paths = execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.html", "*.yml", "*.yaml"], {cwd: root, encoding: "utf8"}).split("\0").filter(Boolean);
+    paths = execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.html", "*.yml", "*.yaml"], {cwd: root, encoding: "utf8"}).split("\0").filter((path) => path && existsSync(join(root, path)));
     if (!paths.includes(CORPUS_SUMMARY_PATH)) throw new Error(`${CORPUS_SUMMARY_PATH}: missing tracked corpus summary`);
   }
   for (const path of paths) {

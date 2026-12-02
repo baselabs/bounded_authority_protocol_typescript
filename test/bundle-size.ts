@@ -4,11 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error tools/bundle-size.mjs is untyped JavaScript
-import { BUDGET_FILE, measure, overBudget } from "../tools/bundle-size.mjs";
+import { measure, overBudget, readBudgets } from "../tools/bundle-size.mjs";
 
 type Sizes = Record<string, { min: number; gzip: number }>;
-const measured = (await measure()) as Sizes;
-const budget = (JSON.parse(readFileSync(BUDGET_FILE, "utf8")) as { budgets: Sizes }).budgets;
+const evidence = process.env.BAP_BUNDLE_SIZES;
+const measured = (evidence ? JSON.parse(readFileSync(evidence, "utf8")) : await measure()) as Sizes;
+const budget = readBudgets() as Sizes;
 
 test("every shape is within its committed budget", (t) => {
   assert.deepEqual(overBudget(measured, budget), []);
@@ -27,4 +28,12 @@ test("red-proof: a budget one byte below the current measurement fails, for each
 test("red-proof: a shape without a budget fails", () => {
   const { [Object.keys(measured)[0]!]: _dropped, ...rest } = budget;
   assert.equal(overBudget(measured, rest).length, 1);
+});
+
+test("red-proof: missing and invalid measurements fail", () => {
+  for (const [shape, size] of Object.entries(measured)) {
+    const { [shape]: _dropped, ...rest } = measured;
+    assert.equal(overBudget(rest, budget).length, 1, shape);
+    assert.equal(overBudget({ ...measured, [shape]: { ...size, gzip: 0 } }, budget).length, 1, shape);
+  }
 });

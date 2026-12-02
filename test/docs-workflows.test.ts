@@ -67,5 +67,5 @@ test("development API coverage cannot enter the Pages artifact", () => {
   assert.match(release, /const out = resolve\(positionals\[0\] \?\? join\(root, "site-dist\/api"\)\)/);
   assert.match(development, /readJson\(join\(source, "typedoc\.json"\)\)/);
   assert.match(development, /cpSync\(join\(source, "docs"\), join\(scratch, "docs"\)/);
-  assert.ok(workflow.jobs.verify!.steps.some((step) => step.run === "pnpm docs:api"));
+  assert.ok(workflow.jobs["verify-build"]!.steps.some((step) => step.run === "pnpm docs:api"));
 });

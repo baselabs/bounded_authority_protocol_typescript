@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,7 @@ const REPO = fileURLToPath(new URL("..", import.meta.url));
 
 test("workflows, composite actions and tracked shell scripts preserve command failures", () => {
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8" })
-    .split("\0").filter((file) => file.length > 0)
+    .split("\0").filter((file) => file.length > 0 && existsSync(join(REPO, file)))
     .map((file) => ({ file, source: readFileSync(join(REPO, file), "utf8") }));
   const workflows = files.filter(({ file }) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file));
   const actions = files.filter(({ file }) => /(?:^|\/)action\.ya?ml$/.test(file));
