@@ -8,7 +8,7 @@ fi
 
 cd "$(git rev-parse --show-toplevel)"
 export NODE_OPTIONS="--test-reporter=tap"
-bash scripts/quality_gate.sh
+python3 scripts/covering_parity.py gate
 
 base=$(git merge-base HEAD "${1:-origin/main}")
 changes=$(mktemp)

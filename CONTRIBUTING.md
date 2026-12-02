@@ -51,9 +51,9 @@ pnpm readback <version> --sha256 <hex>  # read back a release: registry, bytes, 
 ```
 
 Run the covering command in the qualification environment with the pinned tools and full Git
-history. It uses the same edit checks as the `gate` job. Qualification then runs every proof,
-including both Node versions, both verifier backends, and each Deno, Bun, and browser lane.
-The [covering declaration] lists the shared gate and CI-only steps.
+history. It runs the edit checks through the [covering declaration]. Use Python 3.11 or later
+with PyYAML for the parity check. Qualification then runs every proof, including both Node
+versions, both verifier backends, and each Deno, Bun, and browser lane.
 
 [covering declaration]:
   https://github.com/baselabs/bounded_authority_protocol_typescript/blob/main/.github/covering.toml
