@@ -697,21 +697,7 @@ jobs:
 
   qualified:
     if: always()
-    needs:
-      - gate
-      - corpus-artifact
-      - verify-build
-      - verify
-      - profiles
-      - bundle-budget
-      - runtimes
-      - package
-      - browser-conformance
-      - supply-chain
-      - dependency-currency
-      - site
-      - notebooks-local
-      - durable-replay
+    needs: [gate, corpus-artifact, verify-build, verify, profiles, bundle-budget, runtimes, package, browser-conformance, supply-chain, dependency-currency, site, notebooks-local, durable-replay]
     runs-on: ubuntu-24.04
     timeout-minutes: 5 # Slowest green 18s + 282s margin, run 44312164032.
     steps:
