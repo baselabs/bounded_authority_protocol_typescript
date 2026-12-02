@@ -1,10 +1,13 @@
+---
+title: "Test your integration"
+group: How-to
+---
+
 # Test your integration
 
-Everything in this package is pure: no clock, no network, no storage. That makes integration tests
-straightforward to write against the real thing. Generate real keys, build real grants and proofs
-with the producer functions, sign them with `node:crypto`, and run them through the same
-verification call your service makes. There is nothing to mock, and a test that stubs the verifier
-proves nothing about it.
+This guide helps resource-server developers test what they verify and what their service owns.
+Generate real keys, build and sign grants and proofs, and pass them through the same
+verification call your service makes.
 
 ## A fixture factory
 
@@ -116,17 +119,17 @@ would still "pass" by rejecting, and only the positive control notices.
 The package proves what the bytes say; replay protection and revocation are yours. The end of the
 sample above tests them with the same real fixtures: it verifies an envelope, reserves its
 invocation id, and checks that the second presentation of the identical envelope is refused by the
-service's own code even though `checkEnvelope` accepts it again. This example's set never evicts
-entries within its process lifetime. A production store must persist across restarts and atomically
-reserve across instances. If it expires entries, retain each through `grantExpiresAt + clockSkew`
+service's own code even though `checkEnvelope` accepts it again.
+
+This example's set keeps every entry until the process exits. A production store persists across
+restarts and reserves each invocation atomically across instances. If it expires entries, retain each through `grantExpiresAt + clockSkew`
 with the largest skew accepted by any instance. Test a fresh proof with the same invocation after
 the original proof expires, too. The [HTTP recipe](http-server.md) uses that retention rule.
 
 ## Both backends
 
-On Node.js the package uses `node:crypto`; everywhere else it uses the portable `@noble` backend.
-Verdicts are the same, and this repository proves it on every corpus. To run your own suite on the
-portable backend as well, add the condition:
+See [Cryptography backends](../topics/compatibility.md#cryptography-backends) for default
+selection. Force the portable backend when you run your Node.js tests:
 
 ```bash
 node --conditions=bap-portable --test
@@ -150,15 +153,3 @@ adoption branch and landing issue. Infra qualifies the commit on `kci/**` before
 The npm tarball contains runtime files and public documentation sources. The maintainer-dispatched `publish.yml` requires the newest
 non-retired Hex release after its revert window; new upstream versions do not impose freshness on push CI. Hex outages and retirement of the
 pinned version fail the online artifact job closed.
-
----
-
-Documentation navigation: [Previous: Integration recipes](recipes.md) · [Next: Upgrade index](upgrading.md)
-
-Candidate notebook and consumer journeys install this repository's package from the packed candidate.
-`publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `publication=staged` and
-its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
-The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
-A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand
-once that version is available. The upload job and its environment gate are separate.

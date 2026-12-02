@@ -1,8 +1,22 @@
+---
+title: Changelog
+group: Project
+---
+
 # Changelog
 
-All notable changes to `@bounded-authority-protocol/verifier` are documented here.
+This log records changes to `@bounded-authority-protocol/verifier` for developers comparing
+releases. See the [upgrade guide](docs/how-to/upgrading.md) for migration steps. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [3.0.0] (2026-12-01)
+## [Unreleased]
+
+### Changed
+
+- Organize the TypeDoc guides into tutorials, how-to guides, and topics, with API reference
+  generated from the public declarations.
+
+## [3.0.0] - 2026-12-01
 
 Both content assertion profiles authenticate each compact before checking its lineage. Replace
 `verifySuccessor(predecessorFacts, successorFacts, bounds)` with
@@ -24,7 +38,7 @@ Release packaging:
 - Use `baselabs_bounded_authority_protocol_verifier-v<version>` for new releases.
   Releases through 2.1.0 keep their existing tags.
 
-## [2.1.0] (2026-11-28)
+## [2.1.0] - 2026-11-28
 
 2.1.0 is a minor release. It adds ES256 content assertions, action approval, and holder custody
 attestations, qualifies StringOrURI handling against erratum 7, and adopts the protocol 1.5.0
@@ -63,7 +77,7 @@ conformance corpus. Existing public APIs and wire contract-majors remain compati
 - Add generic local identifier hooks for staged content, commit messages and outgoing Git
   objects, with ignored owner policy and synthetic real-Git guard tests in CI.
 
-## [2.0.1] (2026-11-18)
+## [2.0.1] - 2026-11-18
 
 2.0.1 is a patch release: API and behavior are unchanged; it ships the integrator guides,
 notebooks and packaged docs, and adopts the protocol 1.1.0 conformance corpus.
@@ -160,7 +174,7 @@ notebooks and packaged docs, and adopts the protocol 1.1.0 conformance corpus.
 - Public documentation and source comments are self-contained, use published normative
   references and follow US English prose conventions. Hygiene checks cover these surfaces.
 
-## [2.0.0] (2026-11-10)
+## [2.0.0] - 2026-11-10
 
 **Adopter summary.** 2.0.0 is the protocol's erratum 6, the selector float-zero
 soundness repair, and nothing else: no export, type, error shape or other verdict changes, and no
@@ -172,7 +186,7 @@ wire contract-major changes. It is a major because 1.0.0 promised one for any ve
 - **Issuers:** `grantSigningInput` now refuses a selector value holding a float-tagged integral
   number (`10.0`, `{ t: "float", v: 3 }`). Use an integer, or a float with a fractional part.
 - **To upgrade:** check your selector values, then move to `^2.0.0`; no code changes otherwise.
-  [Upgrading from 1.x](docs/guides/upgrading.md) has a runnable check. 1.x stays installable and
+  [Upgrading from 1.x](docs/how-to/upgrading.md#from-1x) has a runnable check. 1.x stays installable and
   is not deprecated: the repair is signer-bound, so the protocol's errata entry is its
   disclosure and there is no advisory.
 - **From 2.x on,** a soundness repair made under the protocol's governance is a minor release;
@@ -240,21 +254,21 @@ now refuse.
   (a governance soundness repair is a minor; package majors are not contract-majors); it links
   the verifier bench site; the signer pairing names signer 1.0.0 and its `^1.0.0` range; the
   dead decision-record links are replaced with the protocol's governance and errata registry.
-- New guides, each sample run by the test suite: [Protect an HTTP endpoint](docs/guides/http-server.md)
+- New guides, each sample run by the test suite: [Protect an HTTP endpoint](docs/how-to/http-server.md)
   (a Node.js server with envelope middleware and a replay-store sketch), [Deno, Bun and
-  browsers](docs/guides/runtimes.md) (one module run on Node.js, on Deno and Bun from the packed
+  browsers](docs/how-to/verify-across-runtimes.md) (one module run on Node.js, on Deno and Bun from the packed
   tarball, and bundled in Chromium, Firefox and WebKit under a strict CSP), and
-  [Upgrading from 1.x](docs/guides/upgrading.md).
+  [Upgrading from 1.x](docs/how-to/upgrading.md#from-1x).
 - SECURITY.md: the supported line is the npm `latest` line, and the two groups of earlier
   releases (deprecated with an advisory before 0.6.0; installable, without an advisory, before
   2.0.0) are stated.
 - The "new in 0.x" notes left in the README, the guides and the reference are removed; this
   changelog keeps them under each release. The API reference no longer names 0.7.0 as its
   version, the contract-majors guide no longer says a high-S signature assembles (assembly has
-  refused it since 0.8.0), and the Handle errors example passes `evaluationTime` in seconds rather
+  refused it since 0.8.0), and the Handle errors example passes `evaluationTime` in seconds instead
   than `Date.now()` milliseconds.
 
-## [1.0.0] (2026-10-29)
+## [1.0.0] - 2026-10-29
 
 The stability release: from here, SemVer requires a major version for a breaking change to the public
 API or verdicts. The `^1.0.0` range carries every later minor and patch.
@@ -275,7 +289,7 @@ No verification verdict changes; the source is 0.8.0's.
 
 - README: the versioning section states the 1.0 contract, and the install pins move to 1.0.0.
 
-## [0.8.0] (2026-10-29)
+## [0.8.0] - 2026-10-29
 
 No verification verdict changes. Before 1.0 the minor position is the breaking boundary: this release
 changes the behavior of several public functions and of facts values (marked **Breaking** below).
@@ -374,10 +388,10 @@ changes the behavior of several public functions and of facts values (marked **B
 ### Documentation
 
 - README rewritten for a first read: what the package is and is not, a quickstart that issues and
-  verifies a grant, and links to new task guides under `docs/guides/` (verify requests,
+  verifies a grant, and links to new task guides (verify requests,
   contract-majors 2 and 3, rotate keys, consumption chains and archives, role attestations, content
   assertions, handle errors, test your integration) and a complete API reference in
-  `docs/reference.md`.
+  the handwritten API reference.
 - Every `ts` sample in the README and in `docs/` is now typechecked against the source and run on
   both backends by `pnpm test` (`test/docs-samples.test.ts`), which also fails if the reference
   misses a public export or if its bounds table drifts from `MAXIMA`.
@@ -432,7 +446,7 @@ changes the behavior of several public functions and of facts values (marked **B
 - For the same reason, the docs sample that imports the signer runs in a child process against the
   built package without `bap-source`, so `pnpm test` and `pnpm test:portable` now build first.
 
-## [0.7.0] (2026-10-13)
+## [0.7.0] - 2026-10-13
 
 Browser-safe builds. The package now loads and runs in browsers, Deno, Bun and workers, with no
 `node:crypto`, no `Buffer` and no other Node API outside the Node backend, and with verdicts
@@ -515,7 +529,7 @@ and may be closed in a future 0.x minor; import from the package root. In this r
 - The 0.6.0 playground-shim test is retargeted to the portable backend with its coverage kept.
 - The bench's demo-issuance dev dependency moves to `@bounded-authority-protocol/signer` 0.4.0.
 
-## [0.6.0] (2026-10-13)
+## [0.6.0] - 2026-10-13
 
 Strict Ed25519 verification: reject small-order and non-canonical keys and points. Security
 advisory: [GHSA-prrq-qm8j-7j67](https://github.com/baselabs/bounded_authority_protocol_typescript/security/advisories/GHSA-prrq-qm8j-7j67). Before 1.0 the
@@ -568,7 +582,7 @@ below.
 - Test fixtures that used all-zero or repeated-byte placeholders as public keys now use generated keys,
   each with a positive control proving the key reaches and passes key acceptance.
 
-## [0.5.0] (2026-09-27)
+## [0.5.0] - 2026-09-27
 
 The content-assertion release. Before 1.0 the minor position is the breaking boundary, so this
 release is also the package-major step for the identifier-admission tightening below.
@@ -608,7 +622,7 @@ release is also the package-major step for the identifier-admission tightening b
   typecheck (the compiler API the mutation tests use is absent) and lint (typescript-eslint
   8.70.1 peers `typescript <6.1.0`).
 
-## [0.4.1] (2026-09-23)
+## [0.4.1] - 2026-09-23
 
 ### Fixed
 
@@ -626,7 +640,7 @@ release is also the package-major step for the identifier-admission tightening b
   certified corpora agree at unchanged counts).
 
 
-## [0.4.0] (2026-09-23)
+## [0.4.0] - 2026-09-23
 
 The role-attestation release (the first release bearing the
 `bap-role-attestation/1` profile). The additive `roleAttestation` namespace
@@ -703,7 +717,7 @@ silently coerced, across the v1/v2/v3 façades.
 - `SigningInputKind` gains `role_attestation` (the `assembleSegments` kind list; assembly for
   every existing kind is byte-unchanged), making role-attestation assembly dispatch explicit.
 
-## [0.3.0] (2026-09-22)
+## [0.3.0] - 2026-09-22
 
 ### Added
 
@@ -758,7 +772,7 @@ silently coerced, across the v1/v2/v3 façades.
   summary), the `v3` namespace walkthrough, the 292-vector corpus count, and the
   versioning statement now reading "majors 1, 2, and 3".
 
-## [0.2.2] (2026-09-17)
+## [0.2.2] - 2026-09-17
 
 This release aligns toolchain and documentation with the protocol repository's
 2026-09-17 state (BAP 0.4.1, cross-platform builds and dependency currency), without library-code changes.
@@ -785,7 +799,7 @@ This release aligns toolchain and documentation with the protocol repository's
   holder proves, resource verifies through this package), the key-custody and
   cross-validation properties, and related-package cross-links.
 
-## [0.2.1] (2026-09-14)
+## [0.2.1] - 2026-09-14
 
 - The first provenance-bound release of this package: identical library content to 0.2.0
   (which was published from a local checkout during the rename and carries no registry
@@ -793,7 +807,7 @@ This release aligns toolchain and documentation with the protocol repository's
   publishing. The workflow stages with a signed provenance statement and a human approves
   under 2FA.
 
-## [0.2.0] (2026-09-14)
+## [0.2.0] - 2026-09-14
 
 ### Added
 
@@ -806,7 +820,7 @@ This release aligns toolchain and documentation with the protocol repository's
 
 ### Changed
 
-- **Package renamed `@bounded-authority/verifier` → `@bounded-authority-protocol/verifier`**
+- Rename `@bounded-authority/verifier` to `@bounded-authority-protocol/verifier`.
   before the second publication (the scope now matches the protocol repository naming). The
   `@bounded-authority/verifier` 0.1.0 release stays on the registry permanently and is
   deprecated with a pointer to this package.
@@ -815,7 +829,7 @@ This release aligns toolchain and documentation with the protocol repository's
 - `dist/` now ships only the compiled library (`src/`); conformance runners and tests are no
   longer emitted into the published tarball.
 
-## [0.1.0] (2026-09-14)
+## [0.1.0] - 2026-09-14
 
 - First npm publication. Wire contract-majors 1 (283 certified conformance vectors) and 2
   (268 vectors, `lte`/`gte` range selectors) in one package; zero runtime dependencies;

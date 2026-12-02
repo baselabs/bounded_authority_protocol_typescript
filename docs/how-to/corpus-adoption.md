@@ -1,4 +1,11 @@
+---
+title: "Adopt a certified corpus"
+group: How-to
+---
+
 # Adopt a certified corpus
+
+Use this guide to adopt and qualify a certified protocol corpus as a verifier maintainer.
 
 The certification artifact is the entire `priv/conformance/` subtree of the Hex release
 [`bounded_authority_protocol`](https://hex.pm/packages/bounded_authority_protocol)
@@ -8,13 +15,36 @@ schemas and auxiliary vectors outside the indexed corpus directories. Tests read
 The npm package's `files` allowlist contains runtime output and package documentation, so none of
 the corpus, tests, or development tooling ships in the npm tarball.
 
+## Certified snapshot
+
+<!-- corpus-source:start -->
+Pinned Hex corpus: [bounded_authority_protocol 2.0.0](https://hex.pm/packages/bounded_authority_protocol/2.0.0).
+
+| Corpus | Cases |
+|---|---|
+| v1 | 283 |
+| v2 | 268 |
+| v3 | 292 |
+| local-loopback-http | 44 |
+| role-attestation | 40 |
+| content-assertion | 154 |
+| strict-ed25519 | 2410 |
+| string-or-uri | 24 |
+| producer-canonicality | 75 |
+| selector-float-zero | 161 |
+| content-assertion-es256 | 223 |
+| action-approval | 331 |
+| holder-custody-attestation | 76 |
+| authenticated-operations | 15 |
+<!-- corpus-source:end -->
+
 ## SOURCE
 
 `conformance/SOURCE` is UTF-8 JSON with two-space indentation and a final newline. Its closed
 `bap-corpus-source/1` format contains `package`, `version`, `checksum`, `tree_sha256`, and `indexes`. The checksum
 is lowercase hexadecimal SHA-256 of the whole Hex tarball, obtained from the
 [release API](https://hex.pm/api/packages/bounded_authority_protocol), selecting the version in SOURCE.
-`indexes` has exactly one key per catalogued corpus, sorted lexicographically. Each key is a corpus directory relative
+`indexes` has exactly one key per cataloged corpus, sorted lexicographically. Each key is a corpus directory relative
 to `priv/conformance`; its value is unpadded base64url SHA-256 of that directory's `index.json`.
 The pins prove only offline self-consistency against SOURCE, not origin. The online artifact job
 and release gate bind SOURCE and every snapshot byte to the checksum-verified Hex release.
@@ -24,8 +54,9 @@ list every regular file recursively under `conformance/priv/conformance/`, using
 with `/` separators. Sort paths lexicographically by UTF-16 code units (ECMAScript's default
 string sort). For each path, form `[path, lowercase_hex_sha256_of_exact_file_bytes]`. Encode the
 array of these pairs as compact JSON (ECMAScript `JSON.stringify`, equivalent to JCS for these
-strings), in UTF-8 with no BOM or trailing newline, and hash those bytes with SHA-256. Every file
-participates, including `v1/schemas`, `v1/vectors`, and root `verdict-digests.json` when present.
+strings), in UTF-8 with no BOM or trailing newline, and hash those bytes with SHA-256.
+
+Every file participates, including `v1/schemas`, `v1/vectors`, and root `verdict-digests.json` when present.
 Links and special files are refused. Every conformance core checks this digest offline in every
 runtime lane, even when only one corpus is run.
 
@@ -105,7 +136,9 @@ Eligibility follows the [Hex revert policy](https://hex.pm/docs/faq#packages):
 a release must be at least 60 minutes old, and the package
 must be at least 24 hours old. Both windows must have closed. Retirement excludes a version, as do prerelease identifiers and build metadata.
 Adoption uses the checksum obtained with eligibility metadata and refuses a changed checksum on
-re-fetch. If SOURCE is ahead of the newest eligible release while its window closes, adoption
+re-fetch.
+
+If SOURCE is ahead of the newest eligible release while its window closes, adoption
 prints that fact, keeps the snapshot, and exits successfully.
 After the window, a corpus repair needs a new release and retirement of the faulty one; the tool
 never accepts replacement bytes under the old identity.
@@ -138,7 +171,7 @@ even when its internal loader accumulates cases differently.
 
 Tests derive the expected SDK digest from the snapshot cases. When the snapshot includes
 `priv/conformance/verdict-digests.json`, its closed `bap-corpus-verdict-digests/1` format requires
-`corpora` to contain exactly the catalogued relative directory paths. Entries contain
+`corpora` to contain exactly the cataloged relative directory paths. Entries contain
 `index_sha256_base64url`, `case_count`, and `verdict_digest_sha256_base64url`. For the original
 corpora, the count and digest cover the full SDK inventory.
 
@@ -154,7 +187,7 @@ check the real entries and reject changes to their counts, digests, fields, and 
 
 ## Derived documentation and secret scanning
 
-The marked `corpus-source` block in README is the only current corpus version/count summary.
+The marked `corpus-source` block on this page is the only current corpus version/count summary.
 `vendor` and scheduled adoption rewrite it from SOURCE and the snapshot indexes. `check:corpus`
 is offline: it checks the complete tree and indexes, requires the exact generated summary, and
 rejects copied numeric corpus versions/counts elsewhere in tracked docs and workflows. Released
@@ -166,15 +199,3 @@ merge-aware history using `.gitleaks.toml`. Developers run `pnpm secrets` with t
 default also scans staged and unstaged changes. Rule-scoped anchored corpus path exceptions are
 limited to fixture rules, with byte identity checked against the immutable source artifact. Historical removed paths are limited to the exact commits that carried them;
 non-corpus fixture exceptions still require exact matched bytes and paths.
-
----
-
-Documentation navigation: [Previous: Upgrade index](upgrading.md) · [Next: FAQ](faq.md)
-
-Candidate notebook and consumer journeys install this repository's package from the packed candidate.
-`publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `publication=staged` and
-its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
-The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
-A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand
-once that version is available. The upload job and its environment gate are separate.

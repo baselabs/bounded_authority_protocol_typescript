@@ -1,4 +1,15 @@
+---
+title: Contributing
+group: Project
+---
+
 # Contributing
+
+This guide explains qualification, documentation, and release checks for contributors to the
+TypeScript verifier. Qualification runs on `kci/**`. The final `qualified` job requires every
+candidate lane before the landing tool advances the default branch.
+
+## Qualification commands
 
 ```bash
 pnpm install --frozen-lockfile
@@ -88,23 +99,22 @@ including on failure. Generated development API documentation is a qualification
 uses the immutable release documentation.
 
 Every authored TypeScript fence, TSDoc example and `docs/examples/` module is discovered and
-tested. Keep guides in `docs/manifest.json` and notebooks in `docs/notebooks/registry.json`.
+tested. Register guides in TypeDoc's `projectDocuments` and notebooks in
+`docs/notebooks/registry.json`. Set each guide's `group` in its frontmatter.
 Every notebook must have saved safe semantic results and clean up its resources.
 
-Qualification runs once on `kci/**`; the last `qualified` job requires every candidate lane.
-Candidate notebook and consumer journeys install this repository's package from the packed candidate.
-`publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `publication=staged` and
-its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
-The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
-A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand
-once that version is available. Infra tags the release; `pages.yml` then runs `pnpm site`,
-which builds `/api/` from that tag and checks it with `pnpm test:network:pages`.
-Qualification checks HEAD through the same pipeline with `--source=commit`; no publication job waits on a tag.
-The upload job and its environment gate are separate.
+## Publication
 
-Publication
-and Pages are maintainer-dispatched on the default branch with their existing environment gates.
+Candidate notebook and consumer checks install the packed candidate.
+`publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
+archive. A pending stage ends the run with output `publication=staged` and its SHA-512.
+Approve it and dispatch the same commit to read it back.
+The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
+
+Run `pnpm notebooks:published` and `pnpm docs:checks:published` after the version is available.
+Create the release tag after registry read-back. The publication job exits independently
+of tag creation. Publication and Pages are maintainer-dispatched on the default branch.
+Use the existing `publish` and `github-pages` environment gates.
 Contributors do not publish, tag or dispatch workflows. Report vulnerabilities through the
 [security policy](SECURITY.md). Use real services and real signatures in integration tests.
 
@@ -116,5 +126,4 @@ every commit carries a Developer Certificate of Origin sign-off (`git commit -s`
 
 Install the tracked hooks with `bash scripts/install-hooks.sh`. Local confidential-identifier
 checks require an ignored owner policy; contributors without it get an inactive notice.
-See the [maintainer checks](https://github.com/baselabs/bounded_authority_protocol_typescript/blob/main/docs/maintainer-checks.md)
-for activation, coverage and the standalone guard tests. Public CI uses only synthetic identifiers.
+See [Maintainer checks](docs/how-to/maintainer-checks.md) for activation, coverage and the standalone guard tests. Public CI uses only synthetic identifiers.

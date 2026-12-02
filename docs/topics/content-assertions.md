@@ -1,15 +1,21 @@
+---
+title: "Content assertions"
+group: Topics
+---
+
 # Content assertions
 
-A content assertion (`bap-content-assertion/1`) is a signed statement about exact content
+This topic explains content verification for publishers and applications that consume signed
+artifacts. A content assertion (`bap-content-assertion/1`) is a signed statement about exact content
 bytes: an attestor key binds the content's digest to an issuer, one audience, a stable subject
 (the lineage the content belongs to), a pinned semantic profile, a generation number with its
-predecessor, and a validity window. Typical uses are a published configuration, a policy document
+predecessor, and a validity window.
+
+Typical uses are a published configuration, a policy document
 or a model card that a runtime must load only in a version its publisher signed, and only in
 order. The verifier never parses the content; it checks that the digest you computed over the
 exact bytes you hold is the one the attestor signed. The functions are in the `contentAssertion`
-namespace and use major 1's Ed25519 mechanics with their own `typ`, `ba+content-assertion`. Every
-sample runs as written on Node.js.
-
+namespace and use major 1's Ed25519 mechanics with their own `typ`, `ba+content-assertion`.
 ## Publish and verify one assertion
 
 ```ts
@@ -84,7 +90,7 @@ most 8,192 bytes, and content at most 65,536 bytes (`content_bytes`, which you c
 `digest`, the SHA-256 of the exact assertion bytes. Read fields by name: inspection prints the
 facts as `#BoundedAuthorityProtocol.ContentAssertion.V1.ContentAssertionFacts<redacted>`, and
 `JSON.stringify` and `String()` of the facts throw (see the
-[reference](../reference.md#facts-and-decoded-types)). Retain the original compact and its
+[reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)). Retain the original compact and its
 expected context in a protected store when you need to authenticate a later lineage step.
 Keep the trusted public key and the historical acceptance time with that context.
 
@@ -163,7 +169,7 @@ in the
 
 ## Select ES256 explicitly
 
-Use `contentAssertionEs256`, added in verifier 2.1.0, when the enrolled signing backend uses
+Use `contentAssertionEs256` when the enrolled signing backend uses
 P-256. Supply a raw uncompressed 65-byte SEC1 public key. Use a raw 64-byte low-S signature for
 assembly and leave hashing and signing to the external backend. The verifier checks the original
 JWS signing input and fingerprints the admitted public key using its P-256 JWK thumbprint.
@@ -175,7 +181,7 @@ digest uses the same domain under both suites.
 
 ## Approve one request revision
 
-Verifier 2.1.0 adds `actionApproval`. An approval record binds the action and exact resource
+In `actionApproval`, an approval record binds the action and exact resource
 set for one subject and request revision. Publish documentation, activate a configuration, or
 authorize access to selected records by choosing the action and resources in host policy. The
 approver role is checked against both the host's role set for that operation and the enrolled
@@ -201,10 +207,35 @@ presenter-facing results. Its failure code is always `invalid`. Approval values 
 JSON rendering, object spread and structured cloning keep nested values private.
 
 The [offline example](../examples/action-approval.ts) shows atomic execution and delivery
-reconciliation. See the [API reference](../reference.md#action-approval) for callable surfaces
+reconciliation. See the [API reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/) for callable surfaces
 and the [wire contract](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-action-approval-v1.md)
 for exact bytes and diagnostic precedence.
 
----
+## Keep content and grant decoding separate
 
-Documentation navigation: [Previous: Holder custody attestations](holder-custody-attestations.md) · [Next: Durable replay reservations](durable-replay.md)
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { contentAssertion, sha256, strUtf8 } from "@bounded-authority-protocol/verifier";
+
+const content = contentAssertion.contentDigest(strUtf8("route table v12"));
+assert.ok(content.ok);
+const input = contentAssertion.assertionSigningInput({
+  attestorKeyId: "ops-1", jti: "routes-12", iss: "https://ops.example", aud: "https://edge.example",
+  sub: "routes:eu", profile: "urn:example:routes:2", profileDigest: sha256(strUtf8("routes schema 2")),
+  contentDigest: content.value, gen: 1, prev: new Uint8Array(32), iat: 10, nbf: 10, exp: 20,
+});
+assert.ok(input.ok);
+const signer = generateKeyPairSync("ed25519");
+const signature = sign(null, Buffer.concat([input.value.protectedSegment, Buffer.from("."), input.value.payloadSegment]), signer.privateKey);
+const compact = contentAssertion.assembleCompact(input.value, signature);
+assert.ok(compact.ok);
+
+const decoded = contentAssertion.decodeAssertion(compact.value);
+assert.ok(decoded.ok);
+assert.equal(decoded.value.sub, "routes:eu");
+const digest = contentAssertion.assertionDigest(compact.value);
+assert.ok(digest.ok);
+assert.deepEqual(digest.value, sha256(compact.value));
+assert.deepEqual(contentAssertion.contentDigest(new Uint8Array(0)), { ok: false }); // empty content
+```

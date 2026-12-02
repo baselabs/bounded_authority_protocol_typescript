@@ -1,4 +1,11 @@
+---
+title: Intellectual property
+group: Project
+---
+
 # Intellectual property
+
+This page describes the license, contributor sign-off, and name for users and contributors.
 
 **Steward.** BaseLabs Holdings LLC is the steward of this repository
 and holds the copyright in the work it contributes. Contributors keep the

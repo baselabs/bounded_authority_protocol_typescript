@@ -1,6 +1,11 @@
+---
+title: "Request adapters in every kind of host"
+group: How-to
+---
+
 # Request adapters in every kind of host
 
-An adapter translates the host's actual request into the verifier's explicit expected context.
+This guide helps service developers build a request adapter for any host. An adapter translates the host's actual request into the verifier's explicit expected context.
 Fetch-style handlers and Node-native middleware are examples of this class. The same rules apply
 to framework controllers, RPC gateways, edge workers, queues with authenticated HTTP ingress,
 and other transports; a framework name does not define the supported boundary.
@@ -35,7 +40,3 @@ connection with a configured HTTPS origin; it is not the local-loopback proof pr
 After verification, reserve replay in the [durable store](durable-replay.md), check live revocation
 and host policy, and only then execute. A Fetch runtime's request type does not provide any of
 these properties by itself. Integration tests must cover the production proxy and casting path.
-
----
-
-Documentation navigation: [Previous: Protect an HTTP endpoint](http-server.md) · [Next: Deno, Bun and browsers](runtimes.md)

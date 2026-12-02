@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import catalogue from "../conformance/catalogue.json" with {type: "json"};
+export const CORPUS_SUMMARY_PATH = "docs/how-to/corpus-adoption.md";
 const START = "<!-- corpus-source:start -->", END = "<!-- corpus-source:end -->";
 const block = /<!-- corpus-source:start -->[\s\S]*?<!-- corpus-source:end -->/g;
 export function corpusSummary(files, source) {
@@ -17,19 +18,22 @@ export function corpusSummary(files, source) {
   return [START, identity, "", "| Corpus | Cases |", "|---|---|", ...rows, END].join("\n");
 }
 export function rewriteCorpusSummary(root, files, source) {
-  const path = join(root, "README.md");
+  const path = join(root, CORPUS_SUMMARY_PATH);
   if (!existsSync(path)) return;
   const text = readFileSync(path, "utf8");
-  if ([...text.matchAll(block)].length !== 1) throw new Error("README.md: exactly one corpus summary block required");
+  if ([...text.matchAll(block)].length !== 1) throw new Error(`${CORPUS_SUMMARY_PATH}: exactly one corpus summary block required`);
   writeFileSync(path, text.replace(block, () => corpusSummary(files, source)));
 }
 export function assertDocumentation(root, files, source, paths) {
-  paths ??= execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.html", "*.yml", "*.yaml"], {cwd: root, encoding: "utf8"}).split("\0").filter(Boolean);
+  if (paths === undefined) {
+    paths = execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.html", "*.yml", "*.yaml"], {cwd: root, encoding: "utf8"}).split("\0").filter(Boolean);
+    if (!paths.includes(CORPUS_SUMMARY_PATH)) throw new Error(`${CORPUS_SUMMARY_PATH}: missing tracked corpus summary`);
+  }
   for (const path of paths) {
     let text = readFileSync(join(root, path), "utf8");
     if (path === "CHANGELOG.md") text = text.split(/^## \[(?!Unreleased)/m)[0]; // Released history is historical, not a current claim.
-    if (path === "README.md" && ([...text.matchAll(block)].length !== 1 || !text.includes(corpusSummary(files, source)))) throw new Error("README.md: corpus summary differs from SOURCE/snapshot");
-    if (path !== "README.md" && block.test(text)) throw new Error(`${path}: corpus summary belongs only in README.md`);
+    if (path === CORPUS_SUMMARY_PATH && ([...text.matchAll(block)].length !== 1 || !text.includes(corpusSummary(files, source)))) throw new Error(`${path}: corpus summary differs from SOURCE/snapshot`);
+    if (path !== CORPUS_SUMMARY_PATH && block.test(text)) throw new Error(`${path}: corpus summary belongs only in ${CORPUS_SUMMARY_PATH}`);
     text = text.replace(block, "");
     // Ban copied release identities/counts outside the generated block; they silently stale on adoption.
     const release = /(?:Hex[^\n]{0,100}|bounded_authority_protocol[`\s\]]+|hex\.pm\/(?:api\/)?packages\/bounded_authority_protocol\/(?:releases\/)?)(?:\d+\.){2}\d+/i;

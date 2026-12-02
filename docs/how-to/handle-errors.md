@@ -1,4 +1,11 @@
+---
+title: "Handle errors"
+group: How-to
+---
+
 # Handle errors
+
+Use this guide to handle closed verification results and diagnostic exceptions in your integration.
 
 ## One closed result
 
@@ -140,6 +147,16 @@ That example shows two of the most common causes. The full list to check:
 | `invocationId` rejects | it must be a lowercase RFC 4122 UUID (versions 1 to 5) |
 | A key is refused everywhere | it fails rule S1 key acceptance (non-canonical, small order or off the curve); check `acceptablePublicKey` |
 
----
+## Build and handle closed results
 
-Documentation navigation: [Previous: Operations and observability](operations-observability.md) · [Next: Integration recipes](recipes.md)
+```ts
+import assert from "node:assert/strict";
+import { InvalidError, assert as check, err, fail, ok, trying } from "@bounded-authority-protocol/verifier";
+
+assert.deepEqual(ok(5), { ok: true, value: 5 });
+assert.deepEqual(err(), { ok: false });
+assert.deepEqual(trying(() => fail("nope")), { ok: false });
+assert.deepEqual(trying(() => { check(1 + 1 === 2, "math"); return "fine"; }), { ok: true, value: "fine" });
+assert.throws(() => trying(() => { throw new TypeError("a bug"); }), TypeError); // not a verdict
+assert.ok(new InvalidError() instanceof Error);
+```

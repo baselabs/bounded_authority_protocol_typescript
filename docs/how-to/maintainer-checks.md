@@ -1,3 +1,8 @@
+---
+title: "Maintainer checks"
+group: Project
+---
+
 # Maintainer checks
 
 Maintainers can activate local confidential-identifier checks. Contributors can install the

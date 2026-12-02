@@ -1,4 +1,11 @@
+---
+title: "FAQ"
+group: Topics
+---
+
 # FAQ
+
+This page answers common integration questions about trust, replay, serialization, and profiles.
 
 ## Does success authorize execution?
 
@@ -25,17 +32,13 @@ review. Persist content lineage in a protected schema, not a general log sink.
 No. It is display-only. Scripts and extensions can alter the artifact, expected inputs and answer.
 A trusted host must verify raw credentials independently.
 
-## Is package version 2 wire major 2?
+## How do package versions relate to wire majors?
 
-No. Package 3.0.0 supports wire majors 1, 2 and 3. Select the root, `v2` or `v3` explicitly;
+The package supports wire majors 1, 2, and 3. Select the root, `v2` or `v3` explicitly;
 profiles do not negotiate or fall back. See [contract majors](contract-majors.md).
 
 ## Where are signing keys stored?
 
-Outside this verifier. The companion signer 2.0.1 depends on verifier `^2.0.1` and delegates to
-caller-owned handles. The verifier accepts public keys only. Notebooks generate temporary
+The [companion signer](../how-to/pair-with-a-signer.md) delegates signatures to
+caller-owned key handles. The verifier accepts public keys only. Notebooks generate temporary
 in-memory demonstration keys and never print or persist them.
-
----
-
-Documentation navigation: [Previous: Adopt a certified corpus](corpus-adoption.md) · [Next: Glossary](glossary.md)

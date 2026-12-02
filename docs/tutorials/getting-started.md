@@ -1,22 +1,26 @@
+---
+title: "Getting started"
+group: Tutorials
+---
+
 # Getting started
 
-This guide targets verifier **3.0.0**. Install the exact registry package in a new ESM project,
-save the module below as `first-integration.ts`, and run `node first-integration.ts` on Node 22.18
-or later. The package needs Node 22 or later; CI reads its exact Node pins and compatibility
-lanes from `.tool-versions` through the shared `scripts/toolchain.sh` reader. Workflows and
-composite actions also read Deno, Bun, Python and uv pins from it and refuse a different installed
-version of each tool with `scripts/toolchain.sh --installed TOOL=VERSION` after setup.
+This tutorial is for developers receiving signed agent requests for the first time.
+You create an issuer and holder, send a signed request to a real HTTP server, and verify
+that changed arguments and replays are refused. Save the module as `first-integration.ts`
+and run `node first-integration.ts` in an ESM project that meets the
+[TypeScript example requirements](../topics/compatibility.md#runtime-support).
 
 ```bash
 npm init -y
 npm pkg set type=module
-npm install @bounded-authority-protocol/verifier@3.0.0
+npm install @bounded-authority-protocol/verifier
 ```
 
 The complete integration generates fresh issuer/holder keys, signs a restricted grant and per-call
 proofs, sends real HTTP requests, reconstructs expected arguments in the server, verifies,
 reserves each invocation, and asserts both success and refusals. The memory store illustrates one
-process only; deploy with the [durable replay contract](durable-replay.md), live revocation and host
+process only; deploy with the [durable replay contract](../how-to/durable-replay.md), live revocation and host
 policy. Example keys stay in memory and servers close in `finally`.
 
 ```ts
@@ -199,10 +203,10 @@ try {
 }
 ```
 
-Continue with [Verify requests](verify-requests.md) for each binding and nonce handling, then use
+Continue with [Verify requests](../how-to/verify-requests.md) for each binding and nonce handling, then use
 the ordered guides. Open a notebook in JupyterLab or an editor's Jupyter extension, select the
 Deno kernel and Run All. Install the kernel with `deno jupyter --install` first. The runner
-instructions and semantic-output checks are in [Notebooks](../notebooks/README.md).
+instructions and semantic-output checks are in [Notebooks](notebooks.md).
 
 Interactive journeys:
 
@@ -213,7 +217,3 @@ Interactive journeys:
 - [Chains and anchored archives](../notebooks/chains-and-archives.ipynb)
 - [Role attestations](../notebooks/role-attestations.ipynb)
 - [Content assertions and successors](../notebooks/content-assertions.ipynb)
-
----
-
-Documentation navigation: [Previous: Overview](../../README.md) · [Next: Verify requests](verify-requests.md)

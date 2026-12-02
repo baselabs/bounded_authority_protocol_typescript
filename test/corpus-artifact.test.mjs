@@ -2,13 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { assertReleaseSource, compareSnapshot, hash, installSnapshot, parseSource, readTar, sourceFor, treeDigest, treeFiles, unpackHex, validateReleaseMetadata } from "../scripts/corpus-artifact.mjs";
 import { adoptionDecision, assertCurrent, newestEligible } from "../scripts/corpus-policy.mjs";
-import { assertDocumentation, corpusSummary, rewriteCorpusSummary } from "../scripts/corpus-docs.mjs";
+import { assertDocumentation, corpusSummary, CORPUS_SUMMARY_PATH, rewriteCorpusSummary } from "../scripts/corpus-docs.mjs";
 import semver from "semver";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = parseSource(readFileSync(join(root, "conformance/SOURCE")));
@@ -138,12 +138,13 @@ test("offline whole-tree digest covers auxiliary schemas, vectors, additions and
 test("adoption rewrites the sole corpus summary and offline checks reject stale prose/workflows", () => {
   const dir = mkdtempSync(join(tmpdir(), "bap-corpus-docs-"));
   try {
-    cpSync(join(root, "README.md"), join(dir, "README.md"));
+    mkdirSync(join(dir, "docs/how-to"), { recursive: true });
+    cpSync(join(root, CORPUS_SUMMARY_PATH), join(dir, CORPUS_SUMMARY_PATH));
     const next = {...release, version: later};
-    assert.throws(() => assertDocumentation(dir, files, next, ["README.md"]), /summary differs/);
+    assert.throws(() => assertDocumentation(dir, files, next, [CORPUS_SUMMARY_PATH]), /summary differs/);
     rewriteCorpusSummary(dir, files, next);
-    assertDocumentation(dir, files, next, ["README.md"]);
-    assert.ok(readFileSync(join(dir, "README.md"), "utf8").includes(corpusSummary(files, next)));
+    assertDocumentation(dir, files, next, [CORPUS_SUMMARY_PATH]);
+    assert.ok(readFileSync(join(dir, CORPUS_SUMMARY_PATH), "utf8").includes(corpusSummary(files, next)));
     for (const [path, text] of [["guide.md", "Hex bounded_authority_protocol 0.1.0"], ["ci.yml", "name: conformance (9999 cases)"], ["page.html", "corpus: 9999/9999"]]) {
       writeFileSync(join(dir, path), text);
       assert.throws(() => assertDocumentation(dir, files, next, [path]), /copied corpus version\/count/);

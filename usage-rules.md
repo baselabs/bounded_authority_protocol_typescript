@@ -1,26 +1,68 @@
+---
+title: Integrator usage rules
+group: Project
+---
+
 # Integrator usage rules
 
-- Import only from `@bounded-authority-protocol/verifier` and its explicit namespaces. Deep imports are closed.
-- Select one wire profile deliberately; never try parsers until one accepts.
-- Supply enrolled public keys, host-owned time and independently reconstructed request context.
-- Treat decoded claims and key locators as untrusted diagnostics. Never fetch trust from their URLs.
-- Check the result discriminant before accessing facts. Every closed failure refuses admission.
-- Facts are not authority. Reserve replay durably, check revocation and host policy, then execute.
-- Use integer Unix seconds and exact raw byte widths. Preserve tagged JSON numeric types.
-- Enroll acceptable, torsion-free Ed25519 keys; use checked P-256 helpers for major 3.
-- Retain replay tuples through grant expiry plus the largest accepted skew, under an authoritative clock.
-- Treat storage and key-distribution failure as failed admission. Never discard a live reservation on retry.
-- Project only approved logging fields. Do not serialize or spread whole facts into events or responses.
-- Browser results are display-only. Trusted hosts verify raw credentials themselves.
-- Generate demonstration keys only in example code; private keys never enter verifier functions.
-- Select the approval suite and expected request from host configuration. Keep detailed approval
-  diagnostic codes local and commit both claims with the exact request effect or durable intent.
-- Validate signed content against the application's schema and persist rollback/fork protection separately.
+Use these rules when adding or editing a TypeScript verifier integration. See
+[Compatibility](docs/topics/compatibility.md) before choosing a runtime or package release.
 
-Candidate notebook and consumer journeys install this repository's package from the packed candidate.
-`publish.yml` waits up to ten minutes in the upload job for npm to serve the exact inspected
-archive. A stage still pending ends the run with job output `publication=staged` and
-its SHA-512, distinct from a failure; approve it and dispatch the same commit to read it back.
-The keyless `published-notebooks` job runs only after byte-for-byte registry read-back succeeds.
-A maintainer can run `pnpm notebooks:published` and `pnpm docs:checks:published` on demand
-once that version is available. The upload job and its environment gate are separate.
+## Select the profile and trust inputs
+
+- Import the package root. Select its root, `v2`, `v3`, or the explicit profile namespace from
+  host configuration. Refuse an artifact outside that profile.
+- Supply enrolled public keys, integer Unix seconds, and independently reconstructed request
+  context. Use a decoded key locator only to select among enrolled keys.
+- Enroll acceptable, torsion-free Ed25519 keys. Use the checked P-256 helpers for contract-major 3.
+
+Keep method, target URI, operation, and cast arguments from the request the service handles.
+
+```ts
+import assert from "node:assert/strict";
+import { jsonDecode, requestDigest, strUtf8 } from "@bounded-authority-protocol/verifier";
+
+const actualBody = strUtf8('{"count":1}');
+const claimedBody = strUtf8('{"count":1.0}');
+
+// Correct: compute the expected digest from the body's tagged JSON.
+const expected = requestDigest("notes.list", jsonDecode(actualBody));
+
+// Incorrect: take the expected arguments from a claim.
+const claimDerived = requestDigest("notes.list", jsonDecode(claimedBody));
+
+assert.ok(expected.ok && claimDerived.ok);
+assert.notDeepEqual(expected.value, claimDerived.value);
+```
+
+## Use closed results for admission
+
+- Check `ok` before reading `value`. Refuse admission on a closed failure.
+- Reserve the invocation durably through grant expiry plus the largest accepted skew. Use the
+  store's authoritative clock and retain a live reservation on retry.
+- Apply live revocation and host policy before execution. Refuse admission when storage or
+  key distribution fails. Treat browser verification as display output.
+- Project approved fields for logging and responses. Keep detailed approval diagnostics local.
+
+```ts
+import assert from "node:assert/strict";
+import { decodeGrant, strUtf8, type GrantDecoded, type Result } from "@bounded-authority-protocol/verifier";
+
+const result = decodeGrant(strUtf8("invalid compact"));
+
+function inspect(decoded: Result<GrantDecoded>): string | undefined {
+  // Correct: access a decoded claim after checking the result.
+  return decoded.ok ? decoded.value.grantId : undefined;
+}
+
+// Incorrect: read result.value before checking result.ok.
+assert.equal(inspect(result), undefined);
+```
+
+## Keep signing and content policy with the host
+
+- Generate demonstration keys only in examples. Pass public keys and signatures to the verifier.
+- Select the approval suite and reconstruct the expected request from host policy. Commit both
+  claims with the exact request effect or its durable intent.
+- Validate signed content against the application's schema. Store rollback and fork protection
+  separately from verification.

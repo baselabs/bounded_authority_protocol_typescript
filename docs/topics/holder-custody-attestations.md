@@ -1,9 +1,16 @@
+---
+title: "Holder custody attestations"
+group: Topics
+---
+
 # Holder custody attestations
 
+This topic helps resource-server developers verify an attested custody class for a holder key.
 An attestor signs the custody class of a specific Ed25519 holder key for a bounded
 window. The class `standard` means the holder holds its own key. The class `hosted`
 means an operator holds the key under a non-exporting handle and signs on the holder's
-behalf. The `holderCustodyAttestation` namespace is available starting in verifier 2.1.0.
+behalf.
+
 The host supplies its own trusted attestor, expected holder binding, time, and optional
 tighter bounds.
 
@@ -61,9 +68,5 @@ thumbprints. The host owns operational trust, revocation, replay checks, and any
 authorization decision. Per-grant holder standing comes from the grant's `cnf.jkt`
 binding.
 
-[API reference](../reference.md#the-holdercustodyattestation-namespace) ·
+[API reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/) ·
 [Normative specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-holder-custody-attestation-v1.md)
-
----
-
-Documentation navigation: [Previous: Role attestations](role-attestations.md) · [Next: Content assertions](content-assertions.md)

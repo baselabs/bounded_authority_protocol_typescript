@@ -2,13 +2,13 @@
 // or a clean export of HEAD (qualification, with no owning-package registry or tag lookup).
 import assert from "node:assert/strict";
 import { spawnSync } from "cross-spawn";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { releaseTag } from "./release-tag.mjs";
-import { writeDocumentationMetadata } from "./build-docs.mjs";
+import { buildDocumentation } from "./build-docs.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -63,23 +63,13 @@ try {
   // Both sources run TypeDoc, its plugins and types from their own frozen dependency graph.
   // Documentation needs no dependency install scripts. Use the same pinned pnpm as CI.
   run("corepack", [released.packageManager, "install", "--frozen-lockfile", "--ignore-scripts"], release);
-  const typedoc = join(release, "node_modules/typedoc/bin/typedoc");
-  assert.ok(existsSync(typedoc), `Source ${tag ?? commit}'s frozen install has no TypeDoc; refusing to use the checkout's copy`);
-  const options = JSON.parse(readFileSync(join(release, "typedoc.json"), "utf8"));
-  // Current-source CI enforces documentation coverage. Immutable releases can predate that gate;
-  // render their actual comments without requiring undocumented types to become new exports.
-  options.validation = { ...options.validation, notDocumented: false, notExported: false };
-  options.disableSources = false;
-  options.sourceLinkTemplate = `${repository.replace(/\.git$/, "")}/blob/${commit}/{path}#L{line}`;
-  options.out = out;
-  options.name = source === "release" ? `${pkg.name} (released ${tag})` : `${pkg.name} (commit ${commit})`;
-  writeFileSync(join(release, "typedoc.json"), JSON.stringify(options));
-  console.log(run(process.execPath, [typedoc], release));
-  mkdirSync(out, { recursive: true });
-  // The version gate permits authored history only inside TypeDoc articles. Derive that
-  // history from the selected source, so commit and release builds carry the same evidence.
-  writeDocumentationMetadata(out, { version, channel: source,
-    authored: (options.projectDocuments ?? []).map((path) => readFileSync(join(release, path), "utf8")) });
+  buildDocumentation({
+    source: release,
+    out,
+    channel: source,
+    name: source === "release" ? `${pkg.name} (released ${tag})` : `${pkg.name} (commit ${commit})`,
+    sourceLinkTemplate: `${repository.replace(/\.git$/, "")}/blob/${commit}/{path}#L{line}`,
+  });
   writeFileSync(join(out, "release.json"), JSON.stringify({ package: pkg.name, version, source, ...(tag ? { tag } : {}), commit }, null, 2) + "\n");
   console.log(`${source === "release" ? "Released" : "Commit"} API: ${pkg.name}@${version}, ${tag ? `tag ${tag}, ` : ""}commit ${commit}`);
 } finally {

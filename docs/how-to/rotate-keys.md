@@ -1,10 +1,13 @@
+---
+title: "Rotate keys"
+group: How-to
+---
+
 # Rotate keys
 
-The package never discovers or stores keys: every verification takes the trusted public keys as
-arguments. Key management is therefore yours, and this guide covers the three parts the protocol
-shapes: what to check when you enroll a key, how to keep verifying while an issuer rotates, and how
-an archive signing key hands over to its successor with an authenticated key transition. Every
-sample runs as written on Node.js.
+Use this guide to enroll trusted public keys, keep verifying during issuer key rotation, and
+check an authenticated archive-key handover. The service supplies its trusted keys at every
+verification call.
 
 ## Enroll a key once, with the full check
 
@@ -124,7 +127,7 @@ assert.ok(verifyAny(after).ok);
 
 ## Hand over an archive key with an authenticated transition
 
-Boundary anchors and anchored exports (see [Consumption chains and archives](chains-and-archives.md))
+Boundary anchors and anchored exports (see [Consumption chains and archives](../topics/chains-and-archives.md))
 are signed by long-lived archive keys, and an archive may outlive several of them. A key
 transition is a statement, signed by the current key, that names the next key and the time the
 handover takes effect. `verifyKeyTransition` checks it against both keys as `HistoricalPublicKey`
@@ -183,8 +186,29 @@ assert.deepEqual(verifyKeyTransition(transition.value, keyB, keyA, expected), { 
 `KeyTransitionFacts` carry the transition id, chain id, `effectiveAt` and both fingerprints, with
 `trust: "not_evaluated"`: the transition proves the old key signed the handover, and whether you
 trusted the old key at that time is still your decision. An anchored export verifies a whole
-sequence of transitions in order; see [Consumption chains and archives](chains-and-archives.md).
+sequence of transitions in order; see [Consumption chains and archives](../topics/chains-and-archives.md).
 
----
+## Check a public JWK and its thumbprint
 
-Documentation navigation: [Previous: Local-loopback development](local-loopback.md) · [Next: Consumption chains and archives](chains-and-archives.md)
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import {
+  base64urlEncode, jwkDecodePublic, jwkEncodePublic, jwkFromPublicKey, publicKeyThumbprintRaw,
+  thumbprint, thumbprintPreimage, thumbprintRaw, utf8Str,
+} from "@bounded-authority-protocol/verifier";
+
+const x = generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" }).x!;
+const key = Buffer.from(x, "base64url");
+const jwk = jwkFromPublicKey(key);
+
+assert.equal(utf8Str(thumbprintPreimage(jwk)), `{"crv":"Ed25519","kty":"OKP","x":"${x}"}`);
+assert.equal(utf8Str(jwkEncodePublic(key)), `{"crv":"Ed25519","kty":"OKP","x":"${x}"}`);
+assert.equal(thumbprint(jwk), utf8Str(base64urlEncode(thumbprintRaw(jwk))));
+assert.deepEqual(publicKeyThumbprintRaw(key), thumbprintRaw(jwk));
+
+const decoded = jwkDecodePublic(jwkEncodePublic(key));
+assert.ok(decoded.ok);
+assert.deepEqual(Buffer.from(decoded.value), key);
+assert.deepEqual(jwkDecodePublic(new TextEncoder().encode(`{"crv":"Ed25519","d":"AA","kty":"OKP","x":"${x}"}`)), { ok: false });
+```

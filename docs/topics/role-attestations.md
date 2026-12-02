@@ -1,4 +1,11 @@
+---
+title: "Role attestations"
+group: Topics
+---
+
 # Role attestations
+
+This topic explains how to verify issuer and holder roles when enrolling keys.
 
 A role attestation (`bap-role-attestation/1`) is a small signed statement: an attestor key
 says that a subject key, known by a key id, holds the `issuer` or the `holder` role for a
@@ -82,6 +89,26 @@ decisions. `decodeAttestation` parses an attestation without checking its signat
 The full rules are in the
 [role-attestation profile specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-role-attestation-v1.md).
 
----
+## Reject a role attestation in the grant decoder
 
-Documentation navigation: [Previous: Consumption chains and archives](chains-and-archives.md) · [Next: Holder custody attestations](holder-custody-attestations.md)
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { roleAttestation } from "@bounded-authority-protocol/verifier";
+
+const subject = Buffer.from(generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" }).x!, "base64url");
+const input = roleAttestation.attestationSigningInput({
+  keyId: "root-1", jti: "att-7", subjectKeyId: "agent-key-3", subjectPublicKey: subject,
+  role: "holder", notBefore: 100, expiresAt: 200,
+});
+assert.ok(input.ok);
+const attestor = generateKeyPairSync("ed25519");
+const signature = sign(null, Buffer.concat([input.value.protectedSegment, Buffer.from("."), input.value.payloadSegment]), attestor.privateKey);
+const compact = roleAttestation.assembleAttestationCompact(input.value, signature);
+assert.ok(compact.ok);
+
+const decoded = roleAttestation.decodeAttestation(compact.value);
+assert.ok(decoded.ok);
+assert.equal(decoded.value.role, "holder");
+assert.equal(decoded.value.verification, "not_evaluated");
+```

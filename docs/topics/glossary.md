@@ -1,4 +1,11 @@
+---
+title: "Glossary"
+group: Topics
+---
+
 # Glossary
+
+This glossary defines the wire and verification terms used by the guides and API reference.
 
 | Term | Meaning |
 |---|---|
@@ -19,7 +26,3 @@
 | Content assertion | signed exact-content/profile digest and lineage claims |
 | Successor | one consecutive lineage step between independently verified assertion facts |
 | Replay store | host-owned durable, atomic reservation of issuer/grant/invocation through grant validity |
-
----
-
-Documentation navigation: [Previous: FAQ](faq.md) · [Next: Cheatsheet](cheatsheet.md)

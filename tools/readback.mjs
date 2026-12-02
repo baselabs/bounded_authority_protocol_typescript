@@ -111,7 +111,7 @@ export async function readback({ version, sha256, commit, latest }, log = consol
     writeFileSync(join(consumer, "quickstart.ts"), fenced(readme, "ts")[0]);
     run("node", ["quickstart.ts"], consumer);
     log("ok quickstart: the README Quickstart runs on Node.js");
-    const guide = readFileSync(join(ROOT, "docs/guides/runtimes.md"), "utf8");
+    const guide = readFileSync(join(ROOT, "docs/how-to/verify-across-runtimes.md"), "utf8");
     const [module] = fenced(guide, "ts");
     const [page] = fenced(guide, "html");
     writeFileSync(join(consumer, "verify-anywhere.ts"), module);

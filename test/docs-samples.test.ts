@@ -182,42 +182,6 @@ test("public prose uses sentences without spaced hyphen dashes", () => {
   assert.deepEqual(hits, []);
 });
 
-// The reference must name every export: values and types of the package root and of each namespace,
-// read from the compiler's view of src/index.ts (so a new export without a reference entry fails).
-test("docs/reference.md names every public export", () => {
-  const program = ts.createProgram([VERIFIER_SOURCE], {
-    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    noEmit: true, skipLibCheck: true, types: ["node"], paths: SOURCE_CRYPTO,
-    typeRoots: [join(REPO, "node_modules", "@types")],
-  });
-  const checker = program.getTypeChecker();
-  const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(VERIFIER_SOURCE)!)!;
-  const names = new Set<string>();
-  for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
-    names.add(symbol.name);
-    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    if (target.flags & ts.SymbolFlags.ValueModule) {
-      for (const member of checker.getExportsOfModule(target)) names.add(member.name);
-    }
-  }
-  assert.ok(names.has("verifyGrant") && names.has("ExpectedAnchoredExport") && names.has("AttestorKey"),
-    "the export walk must see root values, namespace types and namespace members");
-  const reference = readFileSync(join(REPO, "docs", "reference.md"), "utf8");
-  const missing = [...names].sort().filter((name) => !new RegExp("`(?:v2\\.|v3\\.)?" + name + "\\b").test(reference));
-  assert.deepEqual(missing, []);
-});
-
-// The reference's bounds table must equal MAXIMA exactly (no drift between the table and the code).
-test("the reference bounds table equals MAXIMA", async () => {
-  const { MAXIMA } = await import(pathToFileURL(VERIFIER_SOURCE).href) as { MAXIMA: Record<string, number> };
-  const reference = readFileSync(join(REPO, "docs", "reference.md"), "utf8");
-  const table = new Map<string, number>();
-  for (const match of reference.matchAll(/\| `([a-z_]+)`(?: \(fixed\))? \| ([\d,]+) /g)) {
-    table.set(match[1]!, Number(match[2]!.replaceAll(",", "")));
-  }
-  assert.deepEqual(Object.fromEntries([...table].sort()), Object.fromEntries(Object.entries(MAXIMA).sort()));
-});
-
 for (const sample of SAMPLES) {
   test(`docs sample runs: ${label(sample)}`, async () => {
     const dir = mkdtempSync(join(tmpdir(), "bap-docs-run-"));

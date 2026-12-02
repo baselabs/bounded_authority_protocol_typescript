@@ -1,11 +1,14 @@
+---
+title: "Consumption chains and archives"
+group: Topics
+---
+
 # Consumption chains and archives
 
-A resource that executes authorized requests can record each execution as a row in a hash chain,
-sign the chain's ends with **boundary anchors**, and package a range of rows, its anchors and any
-key handovers into one **anchored export** that a third party can verify offline years later. This
-package builds and checks every one of those byte formats; storing rows, choosing what a
-commitment covers, and keeping archive keys are the host's job. Every sample runs as written on
-Node.js.
+This topic is for resource servers that record executions and reviewers who verify those
+records offline. A service records executions in a hash chain and signs its boundaries with
+anchors. An anchored export carries a range of rows, its anchors, and any key handovers.
+The host stores the rows and manages archive keys.
 
 ## Consumption rows
 
@@ -196,11 +199,7 @@ whether the archive keys were the right ones to trust remains your decision.
 
 Rows are at most 4,096 bytes each and a chain range at most 65,536 rows; anchors and transitions at
 most 8,192 bytes; an export at most 256 transitions, 65,796 chunks and 270,820,384 bytes. All of
-these can be tightened per call with `boundsNew` (see the [reference](../reference.md#bounds)). For
+these can be tightened per call with `boundsNew` (see the [reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)). For
 an export, the nested `chain`, anchor and transition contexts must resolve to the same limits as
 `expected.bounds`: with no tightening, leave every `bounds` unset; when you tighten, set the same
 `Bounds` value on `expected` and on each nested context. Any difference rejects.
-
----
-
-Documentation navigation: [Previous: Rotate keys](rotate-keys.md) · [Next: Role attestations](role-attestations.md)

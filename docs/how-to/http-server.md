@@ -1,6 +1,11 @@
+---
+title: "Protect an HTTP endpoint"
+group: How-to
+---
+
 # Protect an HTTP endpoint
 
-This recipe puts `checkEnvelope` in front of one endpoint of a Node.js HTTP server, as middleware:
+For developers protecting an HTTP route, this recipe puts `checkEnvelope` in front of one endpoint of a Node.js HTTP server, as middleware:
 it reads the grant, the proof and the invocation id from the request, builds the expected request
 from the server's own view of it, verifies, reserves the invocation id once, and only then runs the
 handler. It then plays the holder against that server and shows a fresh call succeed and a replay,
@@ -19,7 +24,7 @@ Two choices here are this recipe's, not the protocol's:
   the invocation again. The in-memory store below works within one process lifetime. Across
   instances and restarts, use a shared durable store with an atomic insert-if-absent and an expiry.
   The store compares the absolute expiry against its own single authoritative clock, never a
-  TTL calculated as `until - now` from a reserving instance's local clock. All accepting instances
+  TTL calculated as `until-now` from a reserving instance's local clock. All accepting instances
   use that same authoritative time for verification; otherwise add a retention margin covering
   the maximum clock offset between them and the store. Use the largest clock skew any accepting
   instance permits, and never evict a reservation early. A host may cap the grant lifetime it
@@ -214,7 +219,3 @@ revocation, and the decision to act. A server that issues nonces passes
 [Verify requests](verify-requests.md#nonces)). To find out why a request refuses while you build
 the integration, see [Handle errors](handle-errors.md#finding-why-a-request-rejects); never send that
 detail to the caller.
-
----
-
-Documentation navigation: [Previous: Contract-majors 2 and 3](contract-majors.md) · [Next: Request adapters in every kind of host](framework-integration.md)

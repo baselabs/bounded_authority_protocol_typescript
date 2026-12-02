@@ -1,11 +1,11 @@
-// The Deno, Bun and browsers guide (docs/guides/runtimes.md), read from the guide itself so the
+// The Deno, Bun and browsers guide (docs/how-to/verify-across-runtimes.md), read from the guide itself so the
 // tarball and browser lanes run exactly what a reader copies: its one TypeScript module, its page,
 // and the commands it tells the reader to run. test/docs-samples.test.ts runs the same module on Node.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { markdown } from "./documents.js";
 
-const GUIDE = readFileSync(new URL("../../docs/guides/runtimes.md", import.meta.url), "utf8");
+const GUIDE = readFileSync(new URL("../../docs/how-to/verify-across-runtimes.md", import.meta.url), "utf8");
 
 // The content of every top-level fence tagged exactly `tag`, in order.
 function fences(tag: string): string[] {

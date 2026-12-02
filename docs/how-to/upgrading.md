@@ -1,7 +1,13 @@
-# Upgrade index
+---
+title: "Upgrade the verifier"
+group: How-to
+---
 
-This guide targets verifier **3.0.0**. Only the current npm latest line receives fixes; earlier
-lines below are migration sources, not alternative parsers or compatibility modes.
+# Upgrade the verifier
+
+Use this guide to migrate an existing verifier integration. Start at your installed release
+line and apply the relevant changes through the current release. See [Compatibility](../topics/compatibility.md)
+for supported releases and [Changelog](../../CHANGELOG.md) for release history.
 
 | Earlier release line | Route to the current API |
 |---|---|
@@ -25,19 +31,18 @@ predecessor compact and its expected context, then the successor compact and its
 context. Use the predecessor's historical acceptance time and the public key trusted at that
 time. Read the verified pair from `result.value.predecessor` and `result.value.successor` after
 checking `result.ok`. The original compacts and the trusted contexts are the inputs to retain
-for future lineage checks. See [the succession example](content-assertions.md#successors).
+for future lineage checks. See [the succession example](../topics/content-assertions.md#successors).
 
 ## From 2.0.x
 
 Update the dependency to `^2.1.0` and run your integration tests. Existing imports and wire
-contract-majors carry forward. The protocol 1.5.0 corpus qualifies the existing StringOrURI
-rule from erratum 7. Bracketed hosts must be IPv6 literals.
+contract-majors carry forward. StringOrURI identifiers with bracketed hosts require IPv6 literals.
 
-- Select `contentAssertionEs256` for [ES256 content assertions](content-assertions.md#select-es256-explicitly).
+- Select `contentAssertionEs256` for [ES256 content assertions](../topics/content-assertions.md#select-es256-explicitly).
   Use a separate lineage when enrolling a subject under the ES256 suite.
-- Use `actionApproval` to [verify approval for one request revision](content-assertions.md#approve-one-request-revision).
+- Use `actionApproval` to [verify approval for one request revision](../topics/content-assertions.md#approve-one-request-revision).
   Configure the assertion suite and eligible approver roles in host policy.
-- Use `holderCustodyAttestation` to [verify the custody class of an Ed25519 holder key](holder-custody-attestations.md)
+- Use `holderCustodyAttestation` to [verify the custody class of an Ed25519 holder key](../topics/holder-custody-attestations.md)
   against a trusted attestor and an expected holder binding.
 
 ## Before 1.0
@@ -52,7 +57,7 @@ projection for events and a protected, enumerated schema for persisted lineage s
 From 1.0 onward, all `dist/...` deep imports are closed. Import namespaces and public types from
 the package root. [Executed migration checks](../examples/upgrade.ts) cover real signing, malformed
 signature framing, root imports, deep-import refusal and safe facts projection. The existing
-[contract-major recipes](contract-majors.md) cover low-S ES256. There are no compatibility shims.
+[contract-major recipes](../topics/contract-majors.md) cover low-S ES256. There are no compatibility shims.
 See [CHANGELOG.md](../../CHANGELOG.md) for the complete historical changes.
 
 ## From 1.x
@@ -60,7 +65,7 @@ See [CHANGELOG.md](../../CHANGELOG.md) for the complete historical changes.
 2.0.0 carries one change: the protocol's erratum 6, the selector float-zero
 soundness repair. The exports, the types, the error shape and every other verdict are 1.0.0's,
 and no wire contract-major changes. It is a package major only because 1.0.0 promised one for any
-verdict change ([Versioning](../../README.md#versioning)).
+verdict change ([Changelog](../../CHANGELOG.md#200---2026-11-10)).
 
 ## What changes
 
@@ -129,19 +134,4 @@ assert.deepEqual(affected, ["sensors.calibrate", "jobs.retry"]);
 2. Move the dependency to `^3.0.0` and apply the [succession migration](#from-21x).
 3. Run your integration tests.
 
-If you use the companion [signer](https://www.npmjs.com/package/@bounded-authority-protocol/signer),
-it resolves the verifier through its own caret range, so installing verifier 2.1.0 in your project
-does not change the verifier copy a signer 1.x release uses. The signer's changelog names the
-release that moves to `^2.0.0`.
-
-## Staying on 1.x
-
-1.0.0 stays installable and is not deprecated: erratum 6 is signer-bound (every affected value sits
-inside issuer-signed bytes), so under the protocol's governance it has no security advisory, and
-the [errata registry](https://github.com/baselabs/bounded_authority_protocol/blob/main/docs/errata.md)
-entry is the disclosure. 1.x returns the pre-repair verdict for the inputs above, and only
-the latest release line receives fixes ([SECURITY.md](../../SECURITY.md#supported-versions)).
-
----
-
-Documentation navigation: [Previous: Test your integration](test-your-integration.md) · [Next: Adopt a certified corpus](corpus-adoption.md)
+If you use the companion signer, check the range in the [signer's changelog](https://github.com/baselabs/bounded_authority_signer_typescript/blob/main/CHANGELOG.md). Installing a verifier outside that range can leave two verifier versions in the dependency tree.

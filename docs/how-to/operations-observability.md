@@ -1,4 +1,11 @@
+---
+title: "Operations and observability"
+group: How-to
+---
+
 # Operations and observability
+
+Use this guide to monitor verifier integrations and diagnose failures in the host.
 
 The package emits no telemetry and owns no operational health. Logging, metrics, tracing,
 key distribution, replay persistence, revocation, clocks and execution recovery belong to the host.
@@ -32,7 +39,3 @@ through the last accepted old grant plus skew unless revoked. Alert on partial r
 window disagreement. Back up replay and lineage state, exercise restoration, and verify that
 restoration cannot admit old invocations or roll back accepted generations. Never purge active
 reservations to recover capacity. See the [durable replay integration](durable-replay.md).
-
----
-
-Documentation navigation: [Previous: Integration security](integration-security.md) · [Next: Handle errors](handle-errors.md)

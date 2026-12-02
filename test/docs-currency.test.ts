@@ -8,9 +8,8 @@ import { authoredSamples, docFiles, filesUnder, markdown, publicDeclarations, sa
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { name: string; version: string; files: string[] };
-const manifest = JSON.parse(readFileSync(join(root, "docs/manifest.json"), "utf8")) as {
-  package: string; version: string; pages: { path: string; title: string }[]; extras: string[];
-  runnableSources: string[]; previousReleaseLines: string[];
+const typedoc = JSON.parse(readFileSync(join(root, "typedoc.json"), "utf8")) as {
+  projectDocuments: string[]; requiredToBeDocumented: string[];
 };
 const notebookRegistry = JSON.parse(readFileSync(join(root, "docs/notebooks/registry.json"), "utf8")) as {
   schema: number; package: string; version: string; packages: Record<string, string>; notebooks: { file: string; title: string }[];
@@ -57,35 +56,23 @@ function checkLinks(source: string, file: string): void {
   }
 }
 
-test("ordered manifest covers every guide, notebook and runnable source", () => {
-  assert.equal(manifest.package, pkg.name); assert.equal(manifest.version, pkg.version);
+test("TypeDoc registers every guide and the notebook index covers every notebook", () => {
   assert.equal(notebookRegistry.schema, 1); assert.equal(notebookRegistry.package, pkg.name);
+  assert.equal(notebookRegistry.version, pkg.version);
   assert.equal(notebookRegistry.packages[pkg.name], pkg.version);
-  const registered = manifest.pages.map((page) => page.path);
-  const typedoc = JSON.parse(readFileSync(join(root, "typedoc.json"), "utf8")) as { projectDocuments: string[]; requiredToBeDocumented: string[] };
-  assert.deepEqual(typedoc.projectDocuments, [...registered, ...manifest.extras]);
+  const directories = ["docs/tutorials", "docs/how-to", "docs/topics"];
+  const registered = typedoc.projectDocuments;
+  const guides = directories.flatMap((path) => filesUnder(join(root, path)))
+    .filter((p) => p.endsWith(".md")).map((p) => relative(root, p));
+  const extras = ["usage-rules.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "IPR.md"];
+  assert.deepEqual([...registered].sort(), [...guides, ...extras].sort());
   assert.ok(typedoc.requiredToBeDocumented.includes("Constructor"));
-  assert.equal(new Set(registered).size, registered.length);
-  assert.deepEqual([...registered].sort(), filesUnder(join(root, "docs/guides")).filter((p) => p.endsWith(".md")).map((p) => relative(root, p)).sort());
   assert.deepEqual(notebooks.map((n) => n.path).sort(), filesUnder(join(root, "docs/notebooks")).filter((p) => p.endsWith(".ipynb")).map((p) => relative(root, p)).sort());
-  assert.deepEqual(manifest.runnableSources, filesUnder(join(root, "docs/examples")).filter((p) => p.endsWith(".ts")).map((p) => relative(root, p)).sort());
   const overview = readFileSync(join(root, "README.md"), "utf8");
   assert.ok(Buffer.byteLength(overview) < 60_000, "registry README must stay below npm truncation");
-  const indexText = overview.slice(overview.indexOf("## Documentation"));
-  let previous = -1;
-  for (const [index, page] of manifest.pages.entries()) {
-    const position = indexText.indexOf(`](${page.path})`);
-    assert.ok(position > previous, `${page.path}: ordered README index`); previous = position;
-    const text = readFileSync(join(root, page.path), "utf8");
-    assert.ok(text.includes("Documentation navigation: [Previous:") && text.includes("[Next:"), page.path);
-    if (index) assert.ok(text.includes(`](${manifest.pages[index - 1]!.path.split("/").at(-1)})`));
-    if (index + 1 < manifest.pages.length) assert.ok(text.includes(`](${manifest.pages[index + 1]!.path.split("/").at(-1)})`));
-  }
-  const start = readFileSync(join(root, "docs/guides/getting-started.md"), "utf8");
+  const index = readFileSync(join(root, "docs/tutorials/notebooks.md"), "utf8");
   for (const item of notebooks) {
-    assert.equal(notebookRegistry.version, pkg.version);
-    assert.ok(overview.includes(`](${item.path})`));
-    assert.ok(start.includes(`](../notebooks/${item.path.split("/").at(-1)})`));
+    assert.ok(index.includes(`](../notebooks/${item.path.split("/").at(-1)})`));
     const notebook = JSON.parse(readFileSync(join(root, item.path), "utf8")) as {
       metadata: { kernelspec: { name: string } }; cells: { cell_type: string; source: string[] | string; outputs?: unknown[] }[];
     };
@@ -97,11 +84,11 @@ test("ordered manifest covers every guide, notebook and runnable source", () => 
       for (const match of code.matchAll(/npm:@bounded-authority-protocol\/verifier@([^"/\s]+)/g)) assert.equal(match[1], pkg.version);
     }
   }
-  for (const name of ["docs", "CONTRIBUTING.md", "IPR.md", "usage-rules.md", "SECURITY.md", "CHANGELOG.md"]) assert.ok(pkg.files.includes(name));
+  for (const name of [...directories, "docs/examples", "docs/notebooks", ...extras]) assert.ok(pkg.files.includes(name));
 });
 
 test("the verifier identifies its steward and publishes its IP statement", () => {
-  assert.ok(manifest.extras.includes("IPR.md"));
+  assert.ok(typedoc.projectDocuments.includes("IPR.md"));
   assert.match(readFileSync(join(root, "README.md"), "utf8"), /\]\(IPR\.md\) for contributions and use of the name\./);
   assert.match(readFileSync(join(root, "CONTRIBUTING.md"), "utf8"), /Developer Certificate of Origin sign-off \(`git commit -s`\)/);
   assert.match(readFileSync(join(root, "LICENSE"), "utf8"), /^   Copyright 2026 BaseLabs Holdings LLC$/m);
@@ -159,25 +146,30 @@ test("install snippets, historical upgrade routes and closed errors stay current
   for (const file of [...docFiles(root), join(root, "web/index.html")]) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(/(?:npm (?:i|install)|pnpm add|bun add|deno add)\s+[^\n<]*?(?:npm:)?@bounded-authority-protocol\/verifier(?:@([^\s<`")]+))?/g)) {
-      assert.equal(match[1], pkg.version, `${relative(root, file)}: pin install examples to the documented release`);
+      const expected = file === join(root, "web/index.html") ? pkg.version : undefined;
+      assert.equal(match[1], expected, `${relative(root, file)}: keep version claims on the release bench`);
     }
   }
-  const errors = readFileSync(join(root, "docs/guides/handle-errors.md"), "utf8");
+  const errors = readFileSync(join(root, "docs/how-to/handle-errors.md"), "utf8");
   const errorSource = readFileSync(join(root, "src/error.ts"), "utf8");
   const names = [...errorSource.matchAll(/export class (\w+) extends Error/g)].map((match) => match[1]!);
   assert.deepEqual(names, ["InvalidError"]);
   for (const name of names) assert.ok(errors.includes(`\`${name}\``));
   assert.ok(errors.includes("{ ok: false }") && errors.includes("no error code") && errors.includes("not part of the API"));
   assert.ok(!/readonly\s+(?:error|reason|code)\s*:/.test(errorSource), "a new result error needs a documented meaning, cause and remedy");
-  const upgrades = readFileSync(join(root, "docs/guides/upgrading.md"), "utf8");
-  for (const line of manifest.previousReleaseLines) assert.ok(upgrades.includes(`${line}.x`), `missing upgrade route ${line}`);
+  const upgrades = readFileSync(join(root, "docs/how-to/upgrading.md"), "utf8");
+  const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+  const routes = new Set([...changelog.matchAll(/^## \[(\d+)\.(\d+)\.\d+\]/gm)]
+    .filter(([, major]) => major !== pkg.version.split(".")[0])
+    .map(([, major, minor]) => major === "1" ? "1.x" : `${major}.${minor}.x`));
+  for (const route of routes) assert.ok(upgrades.includes(route), `missing upgrade route ${route}`);
   // Bench code is executed in the existing real-browser matrix, with no unregistered inline code.
   // The existing browser harness consumes the runtimes guide's page and module together.
   // Refuse another authored HTML program until its browser execution path is registered too.
   for (const file of docFiles(root)) {
     const programs = markdown.parse(readFileSync(file, "utf8"), {}).filter((token) => token.type === "fence" && token.info === "html");
     if (programs.length) {
-      assert.equal(relative(root, file), "docs/guides/runtimes.md"); assert.equal(programs.length, 1);
+      assert.equal(relative(root, file), "docs/how-to/verify-across-runtimes.md"); assert.equal(programs.length, 1);
       assert.ok(programs[0]!.content.includes('src="./verify-anywhere.js"') || programs[0]!.content.includes('src="verify-anywhere.js"'));
     }
   }

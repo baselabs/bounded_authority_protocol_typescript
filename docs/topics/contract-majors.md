@@ -1,6 +1,12 @@
-# Contract-majors 2 and 3
+---
+title: "Wire contract-majors"
+group: Topics
+---
 
-The protocol versions its wire format as parallel contract-majors. Each major is complete on its
+# Wire contract-majors
+
+Use this topic to select a wire profile for an issuer, holder, or resource server. The
+protocol versions its wire format as parallel contract-majors. Each major is complete on its
 own: it has its own payload `v`, its own domain separators (`BAP<n>-REQUEST\0`, `BAP<n>-CHAIN\0`,
 `BAP<n>-ARCHIVE\0EXPORT\0`) and its own suite name, and it rejects every other major's bytes with
 the closed error. There is no negotiation and no fallback: you pick the major in code by the
@@ -112,9 +118,9 @@ Major 3 replaces Ed25519 with ECDSA over NIST P-256 and SHA-256 (`BAP3-ES256-SHA
   `v3.thumbprint({ crv: "P-256", kty: "EC", x, y })`.
 - **Signatures are the raw 64-byte `r || s` form** (RFC 7518 section 3.4), never DER, with
   `0 < r < n` and `0 < s <= (n - 1) / 2`. The last rule is **low-S**: for every valid `(r, s)`,
-  `(r, n - s)` also verifies, so the profile accepts only the low half. Most ECDSA libraries,
+  `(r, n-s)` also verifies, so the profile accepts only the low half. Most ECDSA libraries,
   including `node:crypto` and WebCrypto, return either half, so **the signer must normalize**
-  (`s = n - s` when `s` is high) before the signature is assembled. This package's producers never
+  (`s = n-s` when `s` is high) before the signature is assembled. This package's producers never
   normalize: `v3.assembleCompact` refuses a high-S signature with the closed error. The
   [signer package](https://www.npmjs.com/package/@bounded-authority-protocol/signer)
   normalizes in its v3 signing functions and then checks the result with `es256VerifyStrict`.
@@ -214,6 +220,36 @@ signs with P-256 but not Ed25519.
 Never try one major and then another on the same bytes: the namespace is part of the trust
 decision, and each major already rejects the others' artifacts.
 
----
+## Check ES256 key conversion
 
-Documentation navigation: [Previous: Verify requests](verify-requests.md) · [Next: Protect an HTTP endpoint](http-server.md)
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import { v3 } from "@bounded-authority-protocol/verifier";
+
+const { x, y } = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ format: "jwk" });
+const raw = Buffer.concat([Buffer.from([0x04]), Buffer.from(x!, "base64url"), Buffer.from(y!, "base64url")]);
+
+const jwk: v3.EcPublic = v3.jwkFromPublicKey(raw);
+assert.deepEqual(jwk, { crv: "P-256", kty: "EC", x, y });
+assert.equal(new TextDecoder().decode(v3.jwkEncodePublic(raw)), `{"crv":"P-256","kty":"EC","x":"${x}","y":"${y}"}`);
+assert.deepEqual(Buffer.from(v3.publicKeyThumbprintRaw(raw)).toString("base64url"), v3.thumbprint(jwk));
+
+const offCurve = Buffer.from(raw);
+offCurve[64] = offCurve[64]! ^ 1;
+assert.throws(() => v3.jwkFromPublicKey(offCurve), { name: "InvalidError" });
+```
+
+## Protocol specifications
+
+The verifier implements the public
+[major 1](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md),
+[major 2](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v2.md), and
+[major 3](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md)
+wire contracts. The protocol repository also hosts the
+[certified corpora](https://github.com/baselabs/bounded_authority_protocol/tree/main/priv/conformance/).
+
+Standalone profiles use different wire types. Select
+[local-loopback proofs](../how-to/local-loopback.md),
+[role attestations](role-attestations.md), [holder custody](holder-custody-attestations.md), or
+[content assertions and action approval](content-assertions.md) explicitly.

@@ -1,4 +1,11 @@
+---
+title: "Cheatsheet"
+group: Topics
+---
+
 # Cheatsheet
+
+Use this page to choose a verifier entry point for a request, artifact, or diagnostic task.
 
 | Task | Entry point | Remember |
 |---|---|---|
@@ -18,8 +25,4 @@
 
 Times are integer Unix seconds. Digests are 32 bytes. Ed25519 keys are 32 bytes. Both suites use
 64-byte signatures. Skew is 0 to 60 seconds; proof age is 1 to 300 seconds. The
-[reference](../reference.md#bounds) lists every limit and the generated reference documents every field.
-
----
-
-Documentation navigation: [Previous: Glossary](glossary.md) · [Next: API reference](../reference.md)
+[reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/) lists every limit and the generated reference documents every field.

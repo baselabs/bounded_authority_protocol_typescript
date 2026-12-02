@@ -1,6 +1,12 @@
+---
+title: "Durable replay reservations"
+group: How-to
+---
+
 # Durable replay reservations
 
-The [runnable SQLite integration](../examples/durable-replay.ts) uses Node's real `node:sqlite`
+Use this guide to prevent replay across resource-server processes and restarts. The
+[runnable SQLite integration](../examples/durable-replay.ts) uses Node's real `node:sqlite`
 store and twelve independent verifier processes checking the same real signed request and racing
 on one primary key. Exactly one succeeds; after
 all children exit, reopening the database still refuses the reserved tuple. It also checks
@@ -29,7 +35,3 @@ expired rows in bounded batches using the same clock. Run the example in a direc
 ```bash
 node docs/examples/durable-replay.ts
 ```
-
----
-
-Documentation navigation: [Previous: Content assertions](content-assertions.md) · [Next: Integration security](integration-security.md)

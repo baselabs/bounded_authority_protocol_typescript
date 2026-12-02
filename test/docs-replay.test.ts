@@ -12,7 +12,7 @@ import {
 // Execute the guide's actual store and middleware reservation expression. Extracting both keeps
 // this regression tied to the reader's recipe rather than a second implementation in the test.
 async function guideReservation(): Promise<(facts: EnvelopeFacts, storeTime: number, instanceTime?: number) => boolean> {
-  const guide = readFileSync(new URL("../docs/guides/http-server.md", import.meta.url), "utf8");
+  const guide = readFileSync(new URL("../docs/how-to/http-server.md", import.meta.url), "utf8");
   const constants = guide.match(/^const (?:CLOCK_SKEW|PROOF_MAX_AGE) = .*$/gm);
   const store = guide.match(/interface ReplayStore[\s\S]*?const replay = memoryReplayStore\([^;]*\);/);
   const reservation = guide.match(/const key = .*;\n\s*if \(!replay\.reserve\((.*)\)\) return refuse\(\);/);

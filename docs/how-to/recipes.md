@@ -1,7 +1,12 @@
+---
+title: "Integration recipes"
+group: How-to
+---
+
 # Integration recipes
 
-The complete modules below are type-checked and executed against both the checkout and the exact
-published package. They generate demonstration keys, assert success and refusal, and clean up.
+Use these runnable modules when building service adapters, replay storage, and archive checks.
+They generate demonstration keys, assert successes and refusals, and clean up their resources.
 
 - [Native and Fetch-style request adapters](../examples/request-adapters.ts): real HTTP requests,
   strict credentials, request reconstruction, tampering, success and replay refusal.
@@ -15,10 +20,6 @@ published package. They generate demonstration keys, assert success and refusal,
   explicit facts projections.
 - [Canonical primitives](../examples/primitives.ts): byte encodings, keys, fingerprints and limits.
 
-Use the [notebooks](../notebooks/README.md) for guided, interactive execution in the Deno kernel.
-The [integration-security](integration-security.md) and [operations](operations-observability.md)
+Use the [notebooks](../tutorials/notebooks.md) for guided, interactive execution in the Deno kernel.
+The [integration-security](../topics/integration-security.md) and [operations](operations-observability.md)
 guides name what the host must supply before any verified facts can support an operational decision.
-
----
-
-Documentation navigation: [Previous: Handle errors](handle-errors.md) · [Next: Test your integration](test-your-integration.md)

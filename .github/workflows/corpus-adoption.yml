@@ -72,13 +72,13 @@ jobs:
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
             git fetch origin "$branch"
             # Refuse an existing branch whose adopted bytes or generated summary differ.
-            git diff --exit-code FETCH_HEAD -- conformance/SOURCE conformance/priv/conformance README.md
+            git diff --exit-code FETCH_HEAD -- conformance/SOURCE conformance/priv/conformance docs/how-to/corpus-adoption.md
             sha=$(git rev-parse FETCH_HEAD)
           else
             status=$?
             [ "$status" -eq 2 ] || exit "$status"
             git switch -c "$branch"
-            git add -- conformance/SOURCE conformance/priv/conformance README.md
+            git add -- conformance/SOURCE conformance/priv/conformance docs/how-to/corpus-adoption.md
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Adopt certified Hex corpus $version"
             git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --set-upstream origin "$branch"
             sha=$(git rev-parse HEAD)

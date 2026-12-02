@@ -1,13 +1,16 @@
+---
+title: "Verify requests"
+group: How-to
+---
+
 # Verify requests
 
-A protected request carries two compact JWS values: the **grant**, signed by an issuer, and the
-**proof**, signed by the holder for this one call. `checkEnvelope` verifies both and every binding
-between them and your request, and returns `EnvelopeFacts`. This guide builds a grant and a proof
-with real keys and then verifies the pair the way a resource server does. Every sample runs as
-written on Node.js 22 or later, and the repository's test suite runs each one.
+Use this guide to check a signed request in a resource server. The issuer signs a grant and
+the holder signs a proof for the call. You build both artifacts and use `checkEnvelope` to
+verify their bindings against the server's own request context.
 
 The examples use contract-major 1 (the package root). The `v2` and `v3` namespaces take the same
-inputs; see [Contract-majors 2 and 3](contract-majors.md) for what changes.
+inputs; see [Wire contract-majors](../topics/contract-majors.md) for what changes.
 
 ## The three roles
 
@@ -134,21 +137,21 @@ Given the grant, the proof and your `ExpectedRequest`, it accepts only if all of
   `trustedIssuer.keyId`, and its signature verifies under `trustedIssuer.publicKey` (rule S1);
 - the grant's `iss` equals `issuer`, its `aud` list contains `audience`, `iat < exp` and
   `nbf < exp`, `iat` and `nbf` are at most `evaluationTime + clockSkew`, and `exp` is greater than
-  `evaluationTime - clockSkew`;
+  `evaluationTime-clockSkew`;
 - the proof header is exactly `{alg: "EdDSA", jwk, typ: "dpop+jwt"}` with a public OKP Ed25519
   JWK (a private `d` member rejects), and the proof signature verifies under that key;
 - the proof's `ath` is the SHA-256 of the exact grant bytes, and the JWK's RFC 7638 thumbprint
   equals the grant's `cnf.jkt`;
 - the proof's `htm`, `htu`, `ba_inv` and `ba_op` equal `method`, `targetUri`, `invocationId` and
   `operation`, and `ba_req` equals the request digest of `operation` and `castArguments`;
-- the proof's `iat` is in `[evaluationTime - proofMaxAge - clockSkew, evaluationTime + clockSkew]`;
+- the proof's `iat` is in `[evaluationTime-proofMaxAge-clockSkew, evaluationTime+clockSkew]`;
 - the nonce matches: absent from the proof for `{ kind: "not_required" }`, equal to `value` for
   `{ kind: "required", value }`;
 - exactly one grant operation is named `operation`, and every one of its selectors matches
   `castArguments`.
 
 It also rejects any input over the profile limits (see `MAXIMA` in the
-[reference](../reference.md#bounds)), and any malformed context: a missing or wrong-width key, a
+[reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)), and any malformed context: a missing or wrong-width key, a
 non-integer time, `clockSkew` above 60, or `proofMaxAge` of 0 or above 300.
 
 ## What stays with your service
@@ -212,16 +215,15 @@ matches. Semantic identity compares types and values recursively, ignoring objec
 Every selector of the named operation must match. Major 2 and 3 add the inclusive range kinds
 `lte` and `gte`.
 
-New in 2.0.0: floats in selector values are restricted (the protocol's erratum 6).
+Selector values follow the protocol's float rules.
 A grant whose `equals` value or `one_of` member holds a float-tagged zero (`0.0`, `-0.0`, `0e0`,
 `1e-400`, at any depth) is rejected at decode, so `decodeGrant`, `verifyGrant` and `checkEnvelope`
 all refuse it; `lte` and `gte` bounds and the inert members of `all` are unaffected, and ranges
 compare `-0.0` equal to `0.0`. `grantSigningInput` refuses any float-tagged integral selector value
 (`0.0`, `10.0`, `-3.0`) in every kind, because JCS writes it as integer text, so the float tag the
-issuer meant would not survive signing. Use an integer, or a float with a fractional part. 1.0.0
-accepts both; [Upgrading from 1.x](upgrading.md) says who is affected.
+issuer meant would not survive signing. Use an integer or a float with a fractional part.
 
-```ts since=2.0.0
+```ts
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import {
@@ -351,7 +353,7 @@ assert.deepEqual(checkEnvelope(grant.value, proof.value, { ...expected, nonce: {
 `GrantFacts`. Use it where there is no per-call proof, for example when an agent presents a grant
 at registration. `decodeGrant` and `decodeProof` parse the structure without checking any
 signature or context and return `verification: "not_evaluated"`; use them for display and
-debugging, never for a decision. See the [reference](../reference.md#contract-major-1-the-package-root)
+debugging, never for a decision. See the [reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)
 for every field.
 
 ## The local-loopback proof profile
@@ -362,7 +364,3 @@ For local development servers, `localLoopbackHttpProofSigningInput`,
 "ba+loopback-proof"`) whose target URIs are `http://127.0.0.1` or `http://[::1]` (optional port,
 `:80` dropped) and whose nonce is mandatory. A standard `checkEnvelope` rejects these proofs, and
 `checkLocalLoopbackHttpEnvelope` rejects standard ones. The grant is an ordinary major-1 grant.
-
----
-
-Documentation navigation: [Previous: Getting started](getting-started.md) · [Next: Contract-majors 2 and 3](contract-majors.md)

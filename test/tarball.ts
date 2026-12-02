@@ -14,7 +14,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { filesUnder } from "./support/documents.js";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { build } from "esbuild";
@@ -109,12 +110,10 @@ test("the tarball ships the built backends and integrator sources, with no libra
     assert.ok(files.includes(f), `${f} is packed`);
   }
   assert.ok(!files.some((f) => f.startsWith("package/src/") || f.startsWith("package/test/") || f.startsWith("package/conformance/")), "no source, tests or corpora");
-  const documentation = JSON.parse(readFileSync(join(REPO, "docs/manifest.json"), "utf8")) as {
-    pages: { path: string }[]; extras: string[]; runnableSources: string[];
-  };
+  const typedoc = JSON.parse(readFileSync(join(REPO, "typedoc.json"), "utf8")) as { projectDocuments: string[] };
   const notebooks = JSON.parse(readFileSync(join(REPO, "docs/notebooks/registry.json"), "utf8")) as { notebooks: { file: string }[] };
-  for (const path of ["docs/manifest.json", "docs/notebooks/registry.json", ...documentation.pages.map((page) => page.path),
-    ...documentation.extras, ...notebooks.notebooks.map((notebook) => `docs/notebooks/${notebook.file}`), ...documentation.runnableSources]) {
+  for (const path of ["docs/notebooks/registry.json", ...typedoc.projectDocuments,
+    ...notebooks.notebooks.map((notebook) => `docs/notebooks/${notebook.file}`), ...filesUnder(join(REPO, "docs/examples")).map((path) => relative(REPO, path))]) {
     assert.ok(files.includes(`package/${path}`), `${path}: integrator source must survive packing`);
   }
 });

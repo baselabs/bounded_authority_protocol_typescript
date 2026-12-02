@@ -1,15 +1,13 @@
-# Deno, Bun and browsers
+---
+title: "Verify a grant across runtimes"
+group: How-to
+---
 
-The package runs unchanged on Node.js, Deno, Bun, in browsers and in workers, with the same
-synchronous API and the same verdicts. Each runtime picks the right cryptography backend through
-the package's `"imports"` conditions, so there is nothing to configure; the README's
-[backend table](../../README.md#browsers-deno-bun-and-workers) lists which runtime gets which.
+# Verify a grant across runtimes
 
-The module below runs as written on all of them. It plays the issuer with WebCrypto Ed25519 keys
-(Node.js, Deno, Bun and current browsers all provide them), then verifies the grant with this
-package and prints one line. It uses no Node.js API, so the same file also goes into a browser
-bundle. The repository's test suite runs it on Node.js, on Deno and Bun against the packed
-tarball, and as a bundle in Chromium, Firefox and WebKit.
+Use this guide to verify the same grant on Node.js, Deno, Bun, and in a browser.
+The example creates demonstration keys with WebCrypto and prints the grant ID and backend.
+See [Compatibility](../topics/compatibility.md) for supported runtimes and backend selection.
 
 Save it as `verify-anywhere.ts`:
 
@@ -53,7 +51,7 @@ console.log(`verified ${result.value.grantId} with the ${BACKEND_ID} backend`);
 ## Deno
 
 ```bash
-deno add npm:@bounded-authority-protocol/verifier@3.0.0
+deno add npm:@bounded-authority-protocol/verifier
 deno run verify-anywhere.ts
 ```
 
@@ -65,7 +63,7 @@ unchanged; the run needs no permission flags. In a project that has a `package.j
 ## Bun
 
 ```bash
-bun add @bounded-authority-protocol/verifier@3.0.0
+bun add @bounded-authority-protocol/verifier
 bun verify-anywhere.ts
 ```
 
@@ -94,17 +92,9 @@ browsers also treat as a secure context, as WebCrypto requires):
 </html>
 ```
 
-The browser console shows `verified grant-gallery with the portable backend`. Other bundlers
-resolve the package through the same `"imports"` conditions; a build that sets the `node`
-condition gets the Node.js backend unless you add `bap-portable`, and the
-[README](../../README.md#browsers-deno-bun-and-workers) lists the common builds that do.
-The package needs no `eval`, so the page works under a strict Content Security Policy such as
-`script-src 'self'`.
+The browser console shows `verified grant-gallery with the portable backend`. For other
+bundlers, see [Cryptography backends](../topics/compatibility.md#cryptography-backends).
 
 A verdict computed in a page is for display only, never a trust decision: the page's own scripts
 and extensions can change both the inputs and the result. Keep the decision on a server that holds
 the trusted keys, as in [Protect an HTTP endpoint](http-server.md).
-
----
-
-Documentation navigation: [Previous: Request adapters in every kind of host](framework-integration.md) · [Next: Local-loopback development](local-loopback.md)
