@@ -15,9 +15,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  NODE_OPTIONS: --test-reporter=tap
-
 jobs:
   gate:
     name: Edit-computable checks
@@ -56,6 +53,8 @@ jobs:
           node-version: ${{ steps.pins.outputs.nodejs }}
           package-manager-cache: false
       - name: Refuse a different Node version
+        env:
+          NODE_OPTIONS: --test-reporter=tap
         run: scripts/toolchain.sh --installed nodejs=${{ steps.pins.outputs.nodejs }}
       - name: Set up Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
@@ -81,6 +80,8 @@ jobs:
       - name: Refuse a different uv version
         run: scripts/toolchain.sh --installed uv=${{ steps.pins.outputs.uv }} python=${{ steps.pins.outputs.python }}
       - name: Activate the declared pnpm with Corepack
+        env:
+          NODE_OPTIONS: --test-reporter=tap
         run: |
           manager="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
           case "$manager" in pnpm@[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Declare an exact pnpm packageManager"; exit 1 ;; esac
@@ -101,6 +102,8 @@ jobs:
 
   corpus-artifact:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 23s + 277s margin, run 44304549882.
     name: vendored corpus equals its certified artifact
     runs-on: ubuntu-24.04
@@ -137,6 +140,8 @@ jobs:
 
   verify-build:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     name: Verifier build on Node ${{ matrix.node-version }}
     timeout-minutes: 4 # Provisional: predecessor steps 26s + 214s margin, run 46575953214.
     runs-on: ubuntu-24.04
@@ -203,6 +208,8 @@ jobs:
 
   verify:
     needs: [gate, verify-build]
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     name: Verifier tests on Node ${{ matrix.node-version }} (${{ matrix.backend }} ${{ matrix.shard }}/2)
     timeout-minutes: 4 # Provisional: full portable step 112s + 128s for setup and margin, run 46575953214.
     runs-on: ubuntu-24.04
@@ -256,6 +263,8 @@ jobs:
 
   profiles:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     name: Conformance profiles on Node ${{ matrix.node-version }}
     timeout-minutes: 4 # Provisional: predecessor steps 35s + 205s margin, run 46575953214.
     runs-on: ubuntu-24.04
@@ -302,6 +311,8 @@ jobs:
 
   bundle-budget:
     needs: verify-build
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     runs-on: ubuntu-24.04
     timeout-minutes: 3 # Provisional: predecessor size step 4s + 176s for setup and margin, run 46754863359.
     steps:
@@ -354,6 +365,8 @@ jobs:
 
   runtimes:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 81s + 219s margin, run 40713687817.
     # Deno and Bun resolve the package's "#crypto" import under their own conditions (deno, bun) to the
     # portable backend; each lane asserts BACKEND_ID first, then every corpus's verdicts against the pins
@@ -419,6 +432,8 @@ jobs:
 
   package:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 104s + 196s margin, run 46879970152 (packed consumer job after release read-back moved out).
     # The packed tarball as a consumer receives it: typecheck with skipLibCheck false under each
     # resolution, lib and condition set, the leaked-type red-proof, and the installed package run on
@@ -488,6 +503,7 @@ jobs:
       options: --init --ipc=host
     env:
       HOME: /root # Firefox requires the current user's home in a root container.
+      NODE_OPTIONS: --test-reporter=tap
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -534,6 +550,8 @@ jobs:
 
   supply-chain:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     strategy:
       matrix:
         node-version: ${{ fromJSON(needs.gate.outputs.nodejs_lanes) }}
@@ -581,6 +599,8 @@ jobs:
 
   dependency-currency:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 24s + 276s margin, run 44039148658.
     # Verify latest-first dependency currency. A property of the
     # manifest + lockfile, so it is proven once per run, not once per OS lane.
@@ -621,6 +641,8 @@ jobs:
 
   site:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 37s + 263s margin, run 46754863359.
     # Qualify the complete site from HEAD, without owning-package registry metadata or tags.
     # Use a frozen install before any library build; Pages selects the npm-latest release instead.
@@ -661,6 +683,8 @@ jobs:
 
   notebooks-local:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 43s + 257s margin, run 44368371784 (includes predecessor format step).
     runs-on: ubuntu-24.04
     steps:
@@ -675,6 +699,8 @@ jobs:
 
   durable-replay:
     needs: gate
+    env:
+      NODE_OPTIONS: --test-reporter=tap
     timeout-minutes: 5 # Slowest green 24s + 276s margin, run 44389747040.
     runs-on: ubuntu-24.04
     steps:

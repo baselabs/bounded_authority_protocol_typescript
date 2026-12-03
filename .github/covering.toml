@@ -49,7 +49,3 @@ reason = "installs and verifies the declared package manager on the runner"
 job = "gate"
 step = "Read the Node version matrix"
 reason = "publishes the Node matrix for downstream Actions jobs"
-
-[[ignore_env]]
-name = "NODE_OPTIONS"
-reason = "the gate script sets its own TAP reporter option"
