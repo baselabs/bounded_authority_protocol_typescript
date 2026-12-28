@@ -18,7 +18,7 @@ the corpus, tests, or development tooling ships in the npm tarball.
 ## Certified snapshot
 
 <!-- corpus-source:start -->
-Pinned Hex corpus: [bounded_authority_protocol 2.0.0](https://hex.pm/packages/bounded_authority_protocol/2.0.0).
+Pinned Hex corpus: [bounded_authority_protocol 2.0.1](https://hex.pm/packages/bounded_authority_protocol/2.0.1).
 
 | Corpus | Cases |
 |---|---|
