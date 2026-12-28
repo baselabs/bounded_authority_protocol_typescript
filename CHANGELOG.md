@@ -11,6 +11,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- State the time unit for anchor times and key windows in the archives notebook.
+
 ## [3.0.1] - 2026-12-28
 
 This release corrects and reorganizes the documentation. The API, wire formats and verdicts are
