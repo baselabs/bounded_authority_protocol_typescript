@@ -17,7 +17,7 @@ The package ships ESM and TypeScript declarations. The public API is available f
 | Node.js running the examples directly | Use a qualified Node line; alternatively run the examples through a TypeScript runner such as `tsx`. | 22.18 for direct `.ts` execution | Node enables type stripping by default from this point on the Node 22 line. |
 | Deno | 2.5.6 in the toolchain pins. | 2.5.6 is the oldest verified here. | Qualification checks npm ESM imports and the portable backend. The cross-runtime sample uses WebCrypto Ed25519. |
 | Bun | 1.3.14 in the toolchain pins. | 1.3.14 is the oldest verified here. | Qualification checks ESM conditional imports and the portable backend. The cross-runtime sample uses WebCrypto Ed25519. |
-| Browsers | The Chromium, Firefox, and WebKit builds shipped by the locked Playwright 1.65.2 release. | ES2022-capable environment. The pinned browser builds are the oldest verified here. | Bundle for the browser and use an ESM module. The verifier uses synchronous portable cryptography. The sample also needs a secure context and WebCrypto Ed25519. |
+| Browsers | The Chromium, Firefox, and WebKit builds shipped by the locked Playwright 1.66.1 release. | ES2022-capable environment. The pinned browser builds are the oldest verified here. | Bundle for the browser and use an ESM module. The verifier uses synchronous portable cryptography. The sample also needs a secure context and WebCrypto Ed25519. |
 | Workers and browser bundlers | Toolchains that resolve package `imports` and support the portable backend. | ES2022-capable environment. | The portable backend uses no Node APIs. |
 
 See [Verify a grant across runtimes](../how-to/verify-across-runtimes.md) for Deno, Bun,

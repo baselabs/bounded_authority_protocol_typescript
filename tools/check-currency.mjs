@@ -6,7 +6,8 @@
 // identify the highest permitted version.
 //
 // Update resolvable in-range drift; no pin excuses it. DELIBERATE_PINS records reasons only for
-// retaining a declared major line when a newer major exists. Transitive dependencies move through
+// retaining a declared major line when a newer major exists, or an exact runtime version when a
+// release must not change verification code. Transitive dependencies move through
 // deliberate lockfile updates. An unverifiable registry state always fails. Currency is independent
 // of the operating system, so one CI lane runs this gate. Keep subprocess handling portable.
 //
@@ -25,6 +26,18 @@ const DELIBERATE_PINS = new Map([
   [
     "typescript",
     "7.x is the native-compiler major line. Probed 2026-09-27 with 7.0.2: its package drops the JS compiler API the in-memory mutation tests use (ts.ScriptTarget/ts.ModuleKind, TS2339), and typescript-eslint 8.70.1 (latest) peers typescript <6.1.0 and fails to load (lint exit 2). Stay on 6.x until both move",
+  ],
+  [
+    "@noble/curves",
+    "Release 3.0.1 corrects documentation and keeps the 3.0.0 runtime. 2.5.0 replaces the P-256 formulas. Move the three @noble packages together in a release that changes the runtime",
+  ],
+  [
+    "@noble/ed25519",
+    "Release 3.0.1 corrects documentation and keeps the 3.0.0 runtime. 3.3.0 makes input checks stricter. Move it with @noble/curves",
+  ],
+  [
+    "@noble/hashes",
+    "Release 3.0.1 corrects documentation and keeps the 3.0.0 runtime. 2.5.0 rewrites the hash loops. Move it with @noble/curves",
   ],
 ]);
 
