@@ -70,6 +70,10 @@ and requires the all-zero hash. `verifyHistoricalAnchor` takes the archive key a
 the signature, every expected value, the key's derived fingerprint, and that `anchoredAt` is inside
 the key's window.
 
+The signer chooses one unit, seconds or microseconds, for anchor times, transition times and these
+windows. The verifier compares them as integers and cannot detect a mismatch, so confirm the unit
+with the signer before you write a window.
+
 ## Anchored exports
 
 An anchored export is one byte string: the `BAP1-ARCHIVE\0EXPORT\0` prefix, then length-framed

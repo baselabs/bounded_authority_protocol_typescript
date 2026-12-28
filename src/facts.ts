@@ -108,7 +108,7 @@ export interface AnchorFacts {
   readonly version: 1;
   /** Boundary-anchor StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly anchorId: string;
-  /** Anchor timestamp in integer Unix seconds, within the historical key window. */
+  /** Anchor timestamp, integer Unix time in the signer's unit, within the historical key window. */
   readonly anchoredAt: number;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
@@ -137,7 +137,7 @@ export interface KeyTransitionFacts {
   readonly transitionId: string;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
-  /** Transition time in integer Unix seconds, within both key-validity windows. */
+  /** Transition time, integer Unix time in the signer's unit, within both key-validity windows. */
   readonly effectiveAt: number;
   /** Raw 32-byte RFC 7638 thumbprint of the transition-signing key. */
   readonly currentKeyFingerprint: Uint8Array;
@@ -174,13 +174,13 @@ export interface AnchoredExportFacts {
   readonly digest: Uint8Array;
   /** Verified start boundary-anchor identifier. */
   readonly startAnchorId: string;
-  /** Start-anchor timestamp in integer Unix seconds. */
+  /** Start-anchor timestamp, integer Unix time in the signer's unit. */
   readonly startAnchoredAt: number;
   /** Raw 32-byte RFC 7638 thumbprint of the start archive key. */
   readonly startKeyFingerprint: Uint8Array;
   /** Verified end boundary-anchor identifier. */
   readonly endAnchorId: string;
-  /** End-anchor timestamp in integer Unix seconds. */
+  /** End-anchor timestamp, integer Unix time in the signer's unit. */
   readonly endAnchoredAt: number;
   /** Raw 32-byte RFC 7638 thumbprint of the end archive key. */
   readonly endKeyFingerprint: Uint8Array;

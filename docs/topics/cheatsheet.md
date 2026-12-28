@@ -23,6 +23,8 @@ Use this page to choose a verifier entry point for a request, artifact, or diagn
 | Handle refusal | `if (!result.ok)` | no reason or partial value; refuse admission |
 | Log safely | explicit approved fields | no credentials or facts spreading |
 
-Times are integer Unix seconds. Digests are 32 bytes. Ed25519 keys are 32 bytes. Both suites use
-64-byte signatures. Skew is 0 to 60 seconds; proof age is 1 to 300 seconds. The
+Times are integer Unix seconds, except that the signer chooses seconds or microseconds for anchor
+and transition times and the archive key windows that cover them. Digests are 32 bytes. Ed25519 keys
+are 32 bytes. Both suites use 64-byte signatures. Skew is 0 to 60 seconds; proof age is 1 to 300
+seconds. The
 [reference](https://baselabs.github.io/bounded_authority_protocol_typescript/api/) lists every limit and the generated reference documents every field.

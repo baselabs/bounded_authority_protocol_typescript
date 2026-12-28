@@ -89,6 +89,11 @@ export interface ExpectedGrant {
 /**
  * An already-trusted archive or attestor public key with the half-open validity interval [validFrom,
  * validBefore). A null upper endpoint is unbounded. Verification never discovers or enrolls this key.
+ *
+ * Window times are compared as integers. For content assertions, attestations and action approvals
+ * they are in seconds, like the signed `exp`. For anchors and key transitions they are in the unit
+ * the signer used for `anchoredAt` and `effectiveAt`, which can be seconds or microseconds. The
+ * verifier cannot detect a unit mismatch, so confirm the unit with the signer.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md#verification
  * @category Keys and trust
  */
@@ -97,9 +102,9 @@ export interface HistoricalPublicKey {
   readonly keyId: string;
   /** Already-trusted raw 32-byte Ed25519 public key, never a JWK or private key. */
   readonly publicKey: Uint8Array;
-  /** Inclusive key-validity lower endpoint in integer Unix seconds. */
+  /** Inclusive key-validity lower endpoint, an integer Unix time in the unit described above. */
   readonly validFrom: number;
-  /** Exclusive key-validity upper endpoint in integer Unix seconds; null means unbounded. */
+  /** Exclusive key-validity upper endpoint in the same unit as `validFrom`; null means unbounded. */
   readonly validBefore: number | null;
 }
 
@@ -112,7 +117,7 @@ export interface HistoricalPublicKey {
 export interface ExpectedAnchor {
   /** Boundary-anchor StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly anchorId: string;
-  /** Anchor timestamp in integer Unix seconds, within the historical key window. */
+  /** Anchor timestamp, integer Unix time in the signer's unit, within the historical key window. */
   readonly anchoredAt: number;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
@@ -139,7 +144,7 @@ export interface ExpectedKeyTransition {
   readonly transitionId: string;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
-  /** Transition time in integer Unix seconds, within both key-validity windows. */
+  /** Transition time, integer Unix time in the signer's unit, within both key-validity windows. */
   readonly effectiveAt: number;
   /** Current signing-key kid, 1 to 128 permitted ASCII bytes. */
   readonly currentKeyId: string;
@@ -367,7 +372,7 @@ export interface ProofProducer {
 export interface BoundaryAnchorProducer {
   /** Boundary-anchor StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly anchorId: string;
-  /** Anchor timestamp in integer Unix seconds, within the historical key window. */
+  /** Anchor timestamp, integer Unix time in the signer's unit, within the historical key window. */
   readonly anchoredAt: number;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
@@ -392,7 +397,7 @@ export interface KeyTransitionProducer {
   readonly transitionId: string;
   /** Consumption-chain StringOrURI identifier, 1 to 512 UTF-8 bytes. */
   readonly chainId: string;
-  /** Transition time in integer Unix seconds, within both key-validity windows. */
+  /** Transition time, integer Unix time in the signer's unit, within both key-validity windows. */
   readonly effectiveAt: number;
   /** Current signing-key kid, 1 to 128 permitted ASCII bytes. */
   readonly currentKeyId: string;

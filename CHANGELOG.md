@@ -11,6 +11,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-28
+
+This release corrects and reorganizes the documentation. The API, wire formats and verdicts are
+unchanged.
+
+### Fixed
+
+- Correct the documented unit of `anchoredAt`, `effectiveAt` and the key windows that cover them.
+  The signer chooses seconds or microseconds; the docs said seconds. Verification is unchanged.
+
 ### Changed
 
 - Organize the TypeDoc guides into tutorials, how-to guides, and topics, with API reference

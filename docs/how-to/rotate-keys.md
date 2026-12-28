@@ -138,7 +138,8 @@ open-ended):
   `expected.nextKeyId` equals the new key's;
 - the payload's transition id, chain id, `effective_at`, both key fingerprints and `to_key_id`
   equal the expected values, and both fingerprints match the keys you passed;
-- `effectiveAt` lies inside both keys' windows;
+- `effectiveAt` lies inside both keys' windows, which must use the signer's time unit (see
+  [Boundary anchors](../topics/chains-and-archives.md#boundary-anchors));
 - the two keys differ, and the old key's signature verifies.
 
 ```ts
