@@ -143,13 +143,13 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "markdown-it": "15.2.2",
+    "markdown-it": "15.3.0",
     "playwright": "^1.66.1",
     "semver": "^7.8.6",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "yaml": "^2.9.1"
   },
   "repository": {
