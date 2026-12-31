@@ -11,43 +11,38 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [3.1.0] - 2026-12-31
 
-Adds the verification profiles and public corpus snapshot from Elixir `bounded_authority_protocol` 2.1.0.
-
 ### Added
 
-- Verify a holder’s selected permission answer against the session and pending request.
-- Project schema-resolved queries into typed arguments and canonical query artifacts.
-- Check signed consumption records against an independent journal.
-- Encode and verify major-1 offline consumption rows and anchored ranges with authenticated marker counts.
-- Verify signed evidence inventories, exact parts, key succession, and witness amendments.
-- Build approval documents and verify passkey answers and exact signed effect statements.
-- Verify issuer sandbox bounds, holder-bound session creation, and host enforcement acknowledgments.
-- Verify budget-window allotments, headroom, and successor or equivocation relationships.
-- Verify delegated grants, fresh withdrawals, and issuer budget assertions for roots and delegation links.
-- Verify major-2 offline grants and read their signed use limits and counter scope.
-- Prepare canonical MCP tool-call artifacts from raw JSON-RPC requests.
-- Fingerprint detached artifact recovery and bind host retention records to verified artifact facts.
-- Verify detached artifact envelope and holder bindings and hash artifacts incrementally.
-- Verify signed HTTP responses against an authenticated request, host context, status, and exact content.
-- Verify the holder before casting HTTP request arguments in any of the three contract majors.
-- Project declared host action arguments and bind the result to a request digest.
-- Check a full selector list with `matchAll` in each contract major.
-- Convert provider ES256 signatures to raw and low-S encodings with the major-3 helpers.
-- Check public-key thumbprints against the published fixture deny set.
-- Tighten limits for HTTP response bodies, detached artifacts and retained artifact locations.
-- Practice file, tool-call and query verification, offline delegation and budgets, and evidence archives in three new notebooks.
+- Verify exact [files and messages](docs/how-to/verify-a-detached-artifact.md), including
+  [MCP tool calls](docs/how-to/prepare-a-tool-call.md), [query artifacts](docs/how-to/project-a-query.md),
+  and signed consumption records. Bind recovery and retention records to the verified bytes.
+- Verify narrowed [delegations](docs/how-to/verify-a-delegation.md) with fresh signed withdrawals.
+  Enforce signed [offline limits](docs/how-to/verify-an-offline-grant.md) and check
+  [recorded offline use](docs/how-to/verify-an-offline-chain.md).
+- Check spending against a signed [budget assertion](docs/how-to/verify-a-budget-assertion.md) or
+  [budget window](docs/how-to/verify-a-budget-window.md).
+- Check [session bounds](docs/how-to/verify-session-bounds.md),
+  [host enforcement acknowledgments](docs/how-to/verify-an-enforcement-acknowledgment.md)
+  and [ACP permission answers](docs/how-to/verify-a-permission-answer.md).
+- Verify [passkey approvals](docs/how-to/verify-a-passkey-approval.md), the application's
+  [signed effect](docs/how-to/verify-an-effect-statement.md), and
+  [archived evidence](docs/how-to/verify-an-evidence-archive.md).
+- Verify a [signed HTTP response](docs/how-to/verify-a-signed-response.md), check the
+  [holder before casting](docs/how-to/verify-a-holder.md) in every contract major, and
+  [bind typed host actions](docs/how-to/project-host-action.md).
+- [Match selector lists, normalize ES256 signatures and check fixture keys](docs/how-to/verify-primitives.md).
+- Practice artifact, offline, budget and archive workflows in the [notebooks](docs/tutorials/notebooks.md).
 
 ### Fixed
 
-- A request that matches one `one_of` value is accepted even when another listed value is deeply nested.
-- State the time unit for anchor times and key windows in the archives notebook.
+- Accept a matching `one_of` value even when another listed value is deeply nested.
+- Clarify the time unit for anchor times and key windows in the archives notebook.
 
 ### Changed
 
-- List the protocol profiles this package verifies in
-  [Compatibility](docs/topics/compatibility.md#protocol-coverage), and add action approvals and
-  holder custody to the cheatsheet.
-- Remove maintainer procedures from the guides.
+- Update the public conformance snapshot and list the [verified profiles](docs/topics/compatibility.md#protocol-coverage).
+- Tighten bounds on [response bodies](docs/how-to/verify-a-signed-response.md) and
+  [detached artifacts and retained locations](docs/how-to/verify-a-detached-artifact.md).
 
 ## [3.0.1] - 2026-12-28
 
