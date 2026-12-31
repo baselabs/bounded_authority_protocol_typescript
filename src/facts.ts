@@ -68,6 +68,17 @@ export interface EnvelopeFacts {
   readonly proofIssuedAt: number;
   /** Always not_evaluated. Pure verification makes no operational authorization decision. */
   readonly authorization: "not_evaluated";
+  /** The outside classification is available only on outside facts. */
+  readonly classification?: never;
+}
+
+/**
+ * Verified request bindings for a request outside the grant. The facts carry no reason for refusal.
+ * @category Request verification
+ */
+export interface OutsideFacts extends Omit<EnvelopeFacts, "classification"> {
+  /** Distinguishes outside facts from covered envelope facts. */
+  readonly classification: "outside";
 }
 
 /**

@@ -26,6 +26,9 @@ export {
   decodeLocalLoopbackHttpProof,
   verifyGrant,
   checkEnvelope,
+  verifyHolder,
+  checkRequest,
+  classifyRequest,
   checkLocalLoopbackHttpEnvelope,
   requestDigest,
   encodeConsumptionEntry,
@@ -127,6 +130,7 @@ export type {
 export type {
   GrantFacts,
   EnvelopeFacts,
+  OutsideFacts,
   ChainFacts,
   AnchorFacts,
   KeyTransitionFacts,
@@ -169,3 +173,7 @@ export { deniedPublicKeyFingerprint, deniedPublicKeyFingerprints } from "./denie
 
 /** Declared host action projection and ciphertext commitments. */
 export * as hostProjection from "./host_projection.js";
+
+/** Claims from holder admissions verified within the caller's current request flow. */
+export * as holderAdmission from "./holder_admission.js";
+export type { ExpectedHolder, ExpectedInvocation, HolderAdmission, RequestClassification } from "./holder_admission.js";

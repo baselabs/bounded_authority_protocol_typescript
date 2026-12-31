@@ -24,6 +24,8 @@ import { uriNormalize } from "./uri.js";
 import { jcsEncode } from "./jcs.js";
 import { resolve, coerceBounds, boundsNew, boundsMaximum, MAXIMUM_BOUNDS, MAXIMA, type Bounds, type MaximaKey } from "./bounds.js";
 import { redacted } from "./redact.js";
+import type { ExpectedHolder, ExpectedInvocation, HolderAdmission, RequestClassification } from "./holder_admission.js";
+import { admitHttp, bindHttpRequest, classifyHttpRequest } from "./holder_admission_context.js";
 import type { GrantFacts, EnvelopeFacts, GrantDecoded, ProofDecoded, KeyLocator } from "./facts.js";
 
 // Contract-major 3 incorporates v1 with the substitutions in spec/bap-v3.md and the v2 selector
@@ -1498,131 +1500,191 @@ export function verifyGrant(compact: Uint8Array, trusted: TrustedIssuer, expecte
 export function checkEnvelope(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedRequest): Result<EnvelopeFacts> {
   return trying(() => {
     closedShape([grantCompact, proofCompact, expected], ["bytes", "bytes", "object"]);
-    const t = expected.trustedIssuer;
-    // A null/wrong-typed trustedIssuer (or any structured- input field) must fail closed as
-    // InvalidError, not propagate a native TypeError from the deref below. Validate the context
-    // shape before touching it. The reference returns {:error,:invalid} for all malformed input.
-    if (t === null || t === undefined) fail("check_envelope: trusted issuer required");
-    if (!(t.publicKey instanceof Uint8Array) || t.publicKey.length !== 65) fail("check_envelope: issuer key width");
-    validateEcPublicKey(t.publicKey);
-    if (typeof t.keyId !== "string") fail("check_envelope: issuer key id");
-    // Evaluation time and clock skew must be integers; skew must be nonnegative and proofMaxAge
-    // strictly positive. A range-only check would admit fractional times or a zero proof age.
-    if (!Number.isInteger(expected.evaluationTime)) fail("check_envelope: integer evaluation time");
-    // The reference resolves Bounds.coerce(expected.bounds) once (runtime.ex:204) and threads it
-    // into validate_expected_request (clock_skew, proof_max_age) + parse_grant + parse_proof +
-    // every bound-sensitive claim check below. A caller tightening via expected.bounds now takes
-    // effect across both the grant and the proof.
-    const b = coerceBounds(expected.bounds ?? MAXIMUM_BOUNDS);
-    if (!Number.isInteger(expected.clockSkew) || expected.clockSkew < 0 || expected.clockSkew > resolve(b, "clock_skew" as MaximaKey)) fail("check_envelope: skew");
-    if (!Number.isInteger(expected.proofMaxAge) || expected.proofMaxAge <= 0 || expected.proofMaxAge > resolve(b, "proof_max_age" as MaximaKey)) fail("check_envelope: proof_max_age");
-    const expectedNonce = expected.nonce as unknown;
-    if (typeof expectedNonce !== "object" || expectedNonce === null) fail("check_envelope: nonce shape");
-    const nonceKind = (expectedNonce as { kind?: unknown }).kind;
-    if (nonceKind !== "not_required" && nonceKind !== "required") fail("check_envelope: nonce kind");
-    if (nonceKind === "required" && typeof (expectedNonce as { value?: unknown }).value !== "string") {
-      fail("check_envelope: nonce value");
-    }
-    const expectedUri = uriNormalize(strUtf8(expected.targetUri), b);
-    if (!expectedUri.ok || utf8Str(expectedUri.value) !== expected.targetUri) fail("check_envelope: expected target_uri");
-    // --- verify grant (issuer signature + context) ---
-    const gseg = parseCompact(grantCompact, b);
-    const { kid: gkid } = parseGrantHeader(gseg, b);
-    if (gkid !== t.keyId) fail("check_envelope: grant kid");
-    const gp = jsonDecode(gseg.payloadBytes, b);
-    validateGrantPayload(gp, b);
-    if (gp.t !== "object") fail("check_envelope: grant payload");
-    const gobj = gp;
-    const giss = requireStringOrUri(gobj.v.get("iss"), "iss", b);
-    if (giss !== expected.issuer) fail("check_envelope: issuer");
-    const gaud = extractAudience(gobj.v.get("aud"), b);
-    if (!gaud.includes(expected.audience)) fail("check_envelope: audience");
-    const giat = requireInt(gobj.v.get("iat"), "iat");
-    const gnbf = requireInt(gobj.v.get("nbf"), "nbf");
-    const gexp = requireInt(gobj.v.get("exp"), "exp");
-    // CheckEnvelope must enforce grant-time coherence (iat<exp, nbf<exp), mirroring the reference's
-    // coherent_times? (runtime.ex:872-875) which fires at parse time. decodeGrant and verifyGrant
-    // already check this; checkEnvelope had its own inline path that omitted it.
-    if (!(giat < gexp) || !(gnbf < gexp)) fail("check_envelope: grant times coherent");
-    if (!(giat <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant iat");
-    if (!(gnbf <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant nbf");
-    if (!(gexp > expected.evaluationTime - expected.clockSkew)) fail("check_envelope: grant exp");
-    const gfp = thumbprintRaw(jwkFromPublicKey(t.publicKey));
-    const gkey = importEcPublicKey(t.publicKey, utf8Str(base64urlEncode(gfp)));
-    if (!es256Verify(gseg.signingInput, gseg.signature, gkey)) fail("check_envelope: grant signature");
-    // --- verify proof (holder signature) ---
-    const pseg = parseCompact(proofCompact, b);
-    const { holderThumbprint, holderKey } = parseProofHeader(pseg, b);
-    const pp = jsonDecode(pseg.payloadBytes, b);
-    validateProofPayload(pp, b);
-    const hkey = importEcPublicKey(holderKey, utf8Str(base64urlEncode(holderThumbprint)));
-    if (!es256Verify(pseg.signingInput, pseg.signature, hkey)) fail("check_envelope: proof signature");
-    if (pp.t !== "object") fail("check_envelope: proof payload");
-    // Compute ath as SHA-256 of the ASCII grant compact after the structural size scan. The
-    // scan checks framing and bounds without imposing base64url canonicality. Verification has
-    // already parsed the grant, but uses the same hash gate as producers.
-    scanCompact(grantCompact, b);
-    const athRaw = sha256(grantCompact);
-    const athB64 = utf8Str(base64urlEncode(athRaw));
-    const ppAth = pp.v.get("ath")!;
-    if (ppAth.t !== "string" || utf8Str(ppAth.v) !== athB64) fail("check_envelope: ath");
-    // Method / URI / invocation / operation bindings.
-    const htm = requireMethod(pp.v.get("htm"), "htm", b);
-    if (htm !== expected.method) fail("check_envelope: method");
-    const htu = requireNormalizedUri(pp.v.get("htu"), "htu", b);
-    if (htu !== expected.targetUri) fail("check_envelope: target_uri");
-    const baInv = requireUuid(pp.v.get("ba_inv"), "ba_inv");
-    if (baInv !== expected.invocationId) fail("check_envelope: invocation_id");
-    const baOp = requireOperation(pp.v.get("ba_op"), "ba_op", b);
-    if (baOp !== expected.operation) fail("check_envelope: operation");
-    // ba_req = request_digest(operation, cast_arguments) (base64url).
-    const baReqRaw = computeRequestDigest(baOp, expected.castArguments, b);
-    const baReqB64 = utf8Str(base64urlEncode(baReqRaw));
-    const ppBaReq = pp.v.get("ba_req")!;
-    if (ppBaReq.t !== "string" || utf8Str(ppBaReq.v) !== baReqB64) fail("check_envelope: ba_req");
-    // Proof time window (REQ1-VERIFY-envelope-binding).
-    const piat = requireInt(pp.v.get("iat"), "iat");
-    if (!(piat >= expected.evaluationTime - expected.proofMaxAge - expected.clockSkew)) fail("check_envelope: proof iat min");
-    if (!(piat <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: proof iat max");
-    // Nonce binding.
-    const ppNonce = pp.v.get("nonce");
-    if (expected.nonce.kind === "not_required") {
-      if (ppNonce !== undefined) fail("check_envelope: nonce must be absent");
-    } else {
-      if (!ppNonce || ppNonce.t !== "string" || utf8Str(ppNonce.v) !== expected.nonce.value) fail("check_envelope: nonce mismatch");
-    }
-    // Holder thumbprint must match grant cnf.jkt.
-    const cnf = gobj.v.get("cnf")!;
-    requireObjectExact(cnf, ["jkt"], "grant cnf");
-    const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
-    if (!bytesEqual(jkt, holderThumbprint)) fail("check_envelope: holder thumbprint");
-    // The requested operation must be unique + every selector conjunctively matches.
-    const opsV = gobj.v.get("operations");
-    if (!opsV || opsV.t !== "array") fail("check_envelope: operations");
-    const matching = opsV.v.filter((op): op is Extract<Tagged, { t: "object" }> => {
-      if (op.t !== "object") return false;
-      const nameV = op.v.get("name");
-      return nameV !== undefined && nameV.t === "string" && utf8Str(nameV.v) === expected.operation;
-    });
-    if (matching.length !== 1) fail("check_envelope: unique operation");
-    const matchOp = matching[0]!;
-    const selsV = matchOp.v.get("selectors");
-    if (!selsV || selsV.t !== "array") fail("check_envelope: selectors");
-    for (const s of selsV.v) {
-      const sel = parseSelector(s, b);
-      if (!selectorMatches(sel, expected.castArguments)) fail("check_envelope: selector");
-    }
-    return redacted({
+    const bounds = coerceBounds(expected.bounds ?? MAXIMUM_BOUNDS);
+    const requestHash = invocationDigest(expected, bounds);
+    const context = authenticateHttp(grantCompact, proofCompact, expected, bounds);
+    const result = bindHttpRequest(context, expected, requestHash);
+    if (!result.ok) fail("check_envelope: grant operation or selector");
+    return result.value;
+  });
+}
+
+function invocationDigest(expected: ExpectedInvocation, bounds: Bounds): Uint8Array {
+  closedShape([expected.invocationId, expected.operation], ["str", "str"]);
+  requireUuid({ t: "string", v: strUtf8(expected.invocationId) }, "invocation_id");
+  requireOperation({ t: "string", v: strUtf8(expected.operation) }, "operation", bounds);
+  jcsEncode(expected.castArguments, bounds);
+  return computeRequestDigest(expected.operation, expected.castArguments, bounds);
+}
+
+function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedHolder, b: Bounds) {
+  const t = expected.trustedIssuer;
+  // A null/wrong-typed trustedIssuer (or any structured- input field) must fail closed as
+  // InvalidError, not propagate a native TypeError from the deref below. Validate the context
+  // shape before touching it. The reference returns {:error,:invalid} for all malformed input.
+  if (t === null || t === undefined) fail("check_envelope: trusted issuer required");
+  if (!(t.publicKey instanceof Uint8Array) || t.publicKey.length !== 65) fail("check_envelope: issuer key width");
+  validateEcPublicKey(t.publicKey);
+  if (typeof t.keyId !== "string") fail("check_envelope: issuer key id");
+  // Evaluation time and clock skew must be integers; skew must be nonnegative and proofMaxAge
+  // strictly positive. A range-only check would admit fractional times or a zero proof age.
+  if (!Number.isInteger(expected.evaluationTime)) fail("check_envelope: integer evaluation time");
+  if (!Number.isInteger(expected.clockSkew) || expected.clockSkew < 0 || expected.clockSkew > resolve(b, "clock_skew" as MaximaKey)) fail("check_envelope: skew");
+  if (!Number.isInteger(expected.proofMaxAge) || expected.proofMaxAge <= 0 || expected.proofMaxAge > resolve(b, "proof_max_age" as MaximaKey)) fail("check_envelope: proof_max_age");
+  const expectedNonce = expected.nonce as unknown;
+  if (typeof expectedNonce !== "object" || expectedNonce === null) fail("check_envelope: nonce shape");
+  const nonceKind = (expectedNonce as { kind?: unknown }).kind;
+  if (nonceKind !== "not_required" && nonceKind !== "required") fail("check_envelope: nonce kind");
+  if (nonceKind === "required" && typeof (expectedNonce as { value?: unknown }).value !== "string") {
+    fail("check_envelope: nonce value");
+  }
+  const expectedUri = uriNormalize(strUtf8(expected.targetUri), b);
+  if (!expectedUri.ok || utf8Str(expectedUri.value) !== expected.targetUri) fail("check_envelope: expected target_uri");
+  // --- verify grant (issuer signature + context) ---
+  const gseg = parseCompact(grantCompact, b);
+  const { kid: gkid } = parseGrantHeader(gseg, b);
+  if (gkid !== t.keyId) fail("check_envelope: grant kid");
+  const gp = jsonDecode(gseg.payloadBytes, b);
+  validateGrantPayload(gp, b);
+  if (gp.t !== "object") fail("check_envelope: grant payload");
+  const gobj = gp;
+  const giss = requireStringOrUri(gobj.v.get("iss"), "iss", b);
+  if (giss !== expected.issuer) fail("check_envelope: issuer");
+  const gaud = extractAudience(gobj.v.get("aud"), b);
+  if (!gaud.includes(expected.audience)) fail("check_envelope: audience");
+  const giat = requireInt(gobj.v.get("iat"), "iat");
+  const gnbf = requireInt(gobj.v.get("nbf"), "nbf");
+  const gexp = requireInt(gobj.v.get("exp"), "exp");
+  // CheckEnvelope must enforce grant-time coherence (iat<exp, nbf<exp), mirroring the reference's
+  // coherent_times? (runtime.ex:872-875) which fires at parse time. decodeGrant and verifyGrant
+  // already check this; checkEnvelope had its own inline path that omitted it.
+  if (!(giat < gexp) || !(gnbf < gexp)) fail("check_envelope: grant times coherent");
+  if (!(giat <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant iat");
+  if (!(gnbf <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant nbf");
+  if (!(gexp > expected.evaluationTime - expected.clockSkew)) fail("check_envelope: grant exp");
+  const gfp = thumbprintRaw(jwkFromPublicKey(t.publicKey));
+  const gkey = importEcPublicKey(t.publicKey, utf8Str(base64urlEncode(gfp)));
+  if (!es256Verify(gseg.signingInput, gseg.signature, gkey)) fail("check_envelope: grant signature");
+  // --- verify proof (holder signature) ---
+  const pseg = parseCompact(proofCompact, b);
+  const { holderThumbprint, holderKey } = parseProofHeader(pseg, b);
+  const pp = jsonDecode(pseg.payloadBytes, b);
+  validateProofPayload(pp, b);
+  const hkey = importEcPublicKey(holderKey, utf8Str(base64urlEncode(holderThumbprint)));
+  if (!es256Verify(pseg.signingInput, pseg.signature, hkey)) fail("check_envelope: proof signature");
+  if (pp.t !== "object") fail("check_envelope: proof payload");
+  // Compute ath as SHA-256 of the ASCII grant compact after the structural size scan. The
+  // scan checks framing and bounds without imposing base64url canonicality. Verification has
+  // already parsed the grant, but uses the same hash gate as producers.
+  scanCompact(grantCompact, b);
+  const athRaw = sha256(grantCompact);
+  const athB64 = utf8Str(base64urlEncode(athRaw));
+  const ppAth = pp.v.get("ath")!;
+  if (ppAth.t !== "string" || utf8Str(ppAth.v) !== athB64) fail("check_envelope: ath");
+  const htm = requireMethod(pp.v.get("htm"), "htm", b);
+  if (htm !== expected.method) fail("check_envelope: method");
+  const htu = requireNormalizedUri(pp.v.get("htu"), "htu", b);
+  if (htu !== expected.targetUri) fail("check_envelope: target_uri");
+  const invocationId = requireUuid(pp.v.get("ba_inv"), "ba_inv");
+  const operation = requireOperation(pp.v.get("ba_op"), "ba_op", b);
+  const requestHash = requireB64urlN(pp.v.get("ba_req"), "ba_req", 32);
+  // Proof time window (REQ1-VERIFY-envelope-binding).
+  const piat = requireInt(pp.v.get("iat"), "iat");
+  if (!(piat >= expected.evaluationTime - expected.proofMaxAge - expected.clockSkew)) fail("check_envelope: proof iat min");
+  if (!(piat <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: proof iat max");
+  // Nonce binding.
+  const ppNonce = pp.v.get("nonce");
+  if (expected.nonce.kind === "not_required") {
+    if (ppNonce !== undefined) fail("check_envelope: nonce must be absent");
+  } else {
+    if (!ppNonce || ppNonce.t !== "string" || utf8Str(ppNonce.v) !== expected.nonce.value) fail("check_envelope: nonce mismatch");
+  }
+  // Holder thumbprint must match grant cnf.jkt.
+  const cnf = gobj.v.get("cnf")!;
+  requireObjectExact(cnf, ["jkt"], "grant cnf");
+  const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
+  if (!bytesEqual(jkt, holderThumbprint)) fail("check_envelope: holder thumbprint");
+  const ops = gobj.v.get("operations");
+  if (ops?.t !== "array") fail("check_envelope: operations");
+  const operations = new Map<string, readonly Selector[]>();
+  for (const op of ops.v) {
+    if (op.t !== "object") fail("check_envelope: operation object");
+    const name = requireOperation(op.v.get("name"), "name", b);
+    const selectors = op.v.get("selectors");
+    if (selectors?.t !== "array" || operations.has(name)) fail("check_envelope: selectors");
+    operations.set(name, selectors.v.map(selector => parseSelector(selector, b)));
+  }
+  return {
+    bounds: b, holderPublicKey: holderKey, operations,
+    facts: {
       version: VERSION, issuer: giss,
       grantId: requireStringOrUri(gobj.v.get("jti"), "jti", b),
       issuerKeyFingerprint: gfp, holderThumbprint, matchedAudience: expected.audience,
       grantIssuedAt: giat, grantNotBefore: gnbf, grantExpiresAt: gexp,
-      proofId: requireStringOrUri(pp.v.get("jti"), "jti", b),
-      invocationId: baInv, operation: baOp, uri: htu,
-      grantHash: athRaw, requestHash: baReqRaw, proofIssuedAt: piat,
-      authorization: "not_evaluated" as const,
-    }, "V3.EnvelopeFacts");
+      proofId: requireStringOrUri(pp.v.get("jti"), "jti", b), invocationId, operation, uri: htu,
+      grantHash: athRaw, requestHash, proofIssuedAt: piat, authorization: "not_evaluated" as const,
+    },
+  };
+}
+
+/**
+ * Authenticates the grant and standard HTTP holder proof against the trusted request context.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3, type ExpectedHolder } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(v3.verifyHolder(new Uint8Array(), new Uint8Array(), {} as ExpectedHolder), { ok: false });
+ * ```
+ */
+export function verifyHolder(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedHolder): Result<HolderAdmission> {
+  return trying(() => {
+    closedShape([grantCompact, proofCompact, expected], ["bytes", "bytes", "object"]);
+    const fields = ["trustedIssuer", "issuer", "audience", "method", "targetUri", "evaluationTime", "clockSkew", "proofMaxAge", "nonce"];
+    const keys = Reflect.ownKeys(expected);
+    assert(fields.every(key => Object.hasOwn(expected, key)) &&
+      keys.every(key => typeof key === "string" && (key === "bounds" || fields.includes(key))), "check_envelope: holder context");
+    closedShape([expected.trustedIssuer, expected.issuer, expected.audience, expected.method, expected.targetUri],
+      ["object", "str", "str", "str", "str"]);
+    assert(Reflect.ownKeys(expected.trustedIssuer).length === 2 && Object.hasOwn(expected.trustedIssuer, "keyId") &&
+      Object.hasOwn(expected.trustedIssuer, "publicKey"), "check_envelope: trusted issuer shape");
+    const bounds = coerceBounds(expected.bounds === undefined ? MAXIMUM_BOUNDS : expected.bounds);
+    const nonce = expected.nonce;
+    assert(nonce !== null && typeof nonce === "object" && Object.hasOwn(nonce, "kind") &&
+      Reflect.ownKeys(nonce).length === (nonce.kind === "required" ? 2 : 1) &&
+      (nonce.kind === "not_required" || Object.hasOwn(nonce, "value")), "check_envelope: nonce shape");
+    assert(Number.isSafeInteger(expected.evaluationTime), "check_envelope: evaluation time");
+    return admitHttp(authenticateHttp(grantCompact, proofCompact, expected, bounds));
   });
+}
+
+/**
+ * Binds a holder admission to the exact typed invocation and verifies grant coverage.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3, type HolderAdmission, type ExpectedInvocation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(v3.checkRequest({} as HolderAdmission, {} as ExpectedInvocation), { ok: false });
+ * ```
+ */
+export function checkRequest(admission: HolderAdmission, expected: ExpectedInvocation): Result<EnvelopeFacts> {
+  const result = classifyRequest(admission, expected);
+  return result.ok ? result : { ok: false };
+}
+
+/**
+ * Distinguishes a covered request, a verified request outside its grant, and invalid input.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3, type HolderAdmission, type ExpectedInvocation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(v3.classifyRequest({} as HolderAdmission, {} as ExpectedInvocation), { ok: false });
+ * ```
+ */
+export function classifyRequest(admission: HolderAdmission, expected: ExpectedInvocation): RequestClassification {
+  return classifyHttpRequest(VERSION, admission, expected, invocationDigest);
 }
 
 /**

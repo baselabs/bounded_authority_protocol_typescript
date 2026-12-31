@@ -13,6 +13,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Verify the holder before casting HTTP request arguments in any of the three contract majors.
 - Project declared host action arguments and bind the result to a request digest.
 - Check a full selector list with `matchAll` in each contract major.
 - Convert provider ES256 signatures to raw and low-S encodings with the major-3 helpers.
