@@ -1,69 +1,107 @@
+import { digestEqual } from "#crypto";
 import { type Bounds } from "./bounds.js";
-import { assert, fail, trying, type Result } from "./error.js";
-import { type EnvelopeFacts, type OutsideFacts } from "./facts.js";
-import { type Tagged } from "./json.js";
+import type { ArtifactFacts, ArtifactRequestClassification } from "./detached_artifact.js";
+import { assert, fail, trying } from "./error.js";
+import { type EnvelopeFacts } from "./facts.js";
 import { redacted } from "./redact.js";
 import { classifySelectors } from "./selector.js";
 import type { ExpectedInvocation, HolderAdmission, RequestClassification } from "./holder_admission.js";
 import type { Selector } from "./v2.js";
 
-interface HttpAdmission {
-  readonly facts: EnvelopeFacts;
+type RequestFacts = Omit<EnvelopeFacts, "uri">;
+interface AdmissionContext<F extends RequestFacts> {
+  readonly facts: F;
   readonly holderPublicKey: Uint8Array;
   readonly bounds: Bounds;
   readonly operations: ReadonlyMap<string, readonly Selector[]>;
 }
 
-const httpAdmissions = new WeakMap<HolderAdmission, HttpAdmission>();
+type StoredAdmission = { binding: "http"; context: AdmissionContext<EnvelopeFacts> } |
+  { binding: "artifact"; context: AdmissionContext<ArtifactFacts> };
+const admissions = new WeakMap<HolderAdmission, StoredAdmission>();
 
-/** @internal */
-export function admitHttp(context: HttpAdmission): HolderAdmission {
+function admit(stored: StoredAdmission): HolderAdmission {
   const admission = redacted<HolderAdmission>({ authorization: "not_evaluated" }, "HolderAdmission");
-  httpAdmissions.set(admission, {
-    ...context,
-    bounds: { maximum: context.bounds.maximum, overrides: new Map(context.bounds.overrides) },
-  });
+  const { context } = stored;
+  const bounds = { maximum: context.bounds.maximum, overrides: new Map(context.bounds.overrides) };
+  admissions.set(admission, stored.binding === "http"
+    ? { binding: "http", context: { ...stored.context, bounds } }
+    : { binding: "artifact", context: { ...stored.context, bounds } });
   return admission;
 }
 
-function read(admission: HolderAdmission): HttpAdmission {
-  return httpAdmissions.get(admission) ?? fail("holder admission: unknown admission");
+/** @internal */
+export function admitHttp(context: AdmissionContext<EnvelopeFacts>): HolderAdmission {
+  return admit({ binding: "http", context });
+}
+
+/** @internal */
+export function admitArtifact(context: AdmissionContext<ArtifactFacts>): HolderAdmission {
+  return admit({ binding: "artifact", context });
+}
+
+function read(admission: HolderAdmission): StoredAdmission {
+  return admissions.get(admission) ?? fail("holder admission: unknown admission");
 }
 
 type DigestInvocation = (expected: ExpectedInvocation, bounds: Bounds) => Uint8Array;
 
-/** @internal */
-export function bindHttpRequest(context: HttpAdmission, expected: ExpectedInvocation,
-  requestHash: Uint8Array): RequestClassification {
+function bindRequest<F extends RequestFacts>(context: AdmissionContext<F>, expected: ExpectedInvocation,
+  requestHash: Uint8Array, envelopeName: string, outsideName: string) {
   const facts = context.facts;
   assert(facts.invocationId === expected.invocationId && facts.operation === expected.operation &&
-    facts.requestHash.every((byte, index) => byte === requestHash[index]), "holder admission: invocation binding");
+    digestEqual(facts.requestHash, requestHash), "holder admission: invocation binding");
   const selectors = context.operations.get(expected.operation);
   const covered = selectors !== undefined && classifySelectors(selectors, expected.castArguments,
     context.bounds, facts.version !== 1) === "match";
-  const copy = {
-    ...facts,
-    issuerKeyFingerprint: new Uint8Array(facts.issuerKeyFingerprint),
-    holderThumbprint: new Uint8Array(facts.holderThumbprint),
-    grantHash: new Uint8Array(facts.grantHash),
-    requestHash: new Uint8Array(facts.requestHash),
-  };
-  if (covered) return { ok: true, value: redacted(copy, `V${facts.version}.EnvelopeFacts`) };
-  const outside = copy as unknown as OutsideFacts;
+  const copy = Object.fromEntries(Object.entries(facts).map(([name, value]: [string, unknown]) =>
+    [name, value instanceof Uint8Array ? new Uint8Array(value) : value])) as F;
+  if (covered) return { ok: true as const, value: redacted(copy, envelopeName) };
+  const outside = copy as unknown as Omit<F, "classification"> & { readonly classification: "outside" };
   Object.defineProperty(outside, "classification", { value: "outside" });
-  return { ok: false, outside: redacted(outside, `V${facts.version}.OutsideFacts`) };
+  return { ok: false as const, outside: redacted(outside, outsideName) };
+}
+
+/** @internal */
+export function bindHttpRequest(context: AdmissionContext<EnvelopeFacts>, expected: ExpectedInvocation,
+  requestHash: Uint8Array): RequestClassification {
+  const module = `V${context.facts.version}`;
+  return bindRequest(context, expected, requestHash, `${module}.EnvelopeFacts`, `${module}.OutsideFacts`);
+}
+
+/** @internal */
+export function bindArtifactRequest(context: AdmissionContext<ArtifactFacts>, expected: ExpectedInvocation,
+  requestHash: Uint8Array): ArtifactRequestClassification {
+  const module = "ApplicationProfile.DetachedArtifact";
+  return bindRequest(context, expected, requestHash, `${module}.ArtifactFacts`, `${module}.OutsideFacts`);
+}
+
+function validateInvocation(expected: ExpectedInvocation): void {
+  assert(expected !== null && typeof expected === "object" && Reflect.ownKeys(expected).length === 3 &&
+    ["invocationId", "operation", "castArguments"].every(key => Object.hasOwn(expected, key)),
+    "holder admission: expected invocation");
 }
 
 /** @internal */
 export function classifyHttpRequest(major: 1 | 2 | 3, admission: HolderAdmission,
   expected: ExpectedInvocation, digest: DigestInvocation): RequestClassification {
   const result = trying(() => {
-    const context = read(admission);
-    assert(context.facts.version === major, "holder admission: major mismatch");
-    assert(expected !== null && typeof expected === "object" && Reflect.ownKeys(expected).length === 3 &&
-      ["invocationId", "operation", "castArguments"].every(key => Object.hasOwn(expected, key)),
-      "holder admission: expected invocation");
-    return bindHttpRequest(context, expected, digest(expected, context.bounds));
+    const stored = read(admission);
+    assert(stored.binding === "http" && stored.context.facts.version === major, "holder admission: binding or major mismatch");
+    validateInvocation(expected);
+    return bindHttpRequest(stored.context, expected, digest(expected, stored.context.bounds));
+  });
+  return result.ok ? result.value : result;
+}
+
+/** @internal */
+export function classifyArtifactRequest(admission: HolderAdmission, expected: ExpectedInvocation,
+  digest: DigestInvocation): ArtifactRequestClassification {
+  const result = trying(() => {
+    const stored = read(admission);
+    assert(stored.binding === "artifact", "holder admission: binding mismatch");
+    validateInvocation(expected);
+    return bindArtifactRequest(stored.context, expected, digest(expected, stored.context.bounds));
   });
   return result.ok ? result.value : result;
 }
@@ -79,7 +117,7 @@ export function classifyHttpRequest(major: 1 | 2 | 3, admission: HolderAdmission
  * ```
  */
 export function holderThumbprint(admission: HolderAdmission): Uint8Array {
-  return new Uint8Array(read(admission).facts.holderThumbprint);
+  return new Uint8Array(read(admission).context.facts.holderThumbprint);
 }
 
 /**
@@ -93,7 +131,7 @@ export function holderThumbprint(admission: HolderAdmission): Uint8Array {
  * ```
  */
 export function holderPublicKey(admission: HolderAdmission): Uint8Array {
-  return new Uint8Array(read(admission).holderPublicKey);
+  return new Uint8Array(read(admission).context.holderPublicKey);
 }
 
 /**
@@ -107,7 +145,7 @@ export function holderPublicKey(admission: HolderAdmission): Uint8Array {
  * ```
  */
 export function invocationId(admission: HolderAdmission): string {
-  return read(admission).facts.invocationId;
+  return read(admission).context.facts.invocationId;
 }
 
 /**
@@ -121,7 +159,7 @@ export function invocationId(admission: HolderAdmission): string {
  * ```
  */
 export function operation(admission: HolderAdmission): string {
-  return read(admission).facts.operation;
+  return read(admission).context.facts.operation;
 }
 
 /**
@@ -135,7 +173,7 @@ export function operation(admission: HolderAdmission): string {
  * ```
  */
 export function grantId(admission: HolderAdmission): string {
-  return read(admission).facts.grantId;
+  return read(admission).context.facts.grantId;
 }
 
 /**
@@ -149,7 +187,7 @@ export function grantId(admission: HolderAdmission): string {
  * ```
  */
 export function issuer(admission: HolderAdmission): string {
-  return read(admission).facts.issuer;
+  return read(admission).context.facts.issuer;
 }
 
 /**
@@ -163,5 +201,5 @@ export function issuer(admission: HolderAdmission): string {
  * ```
  */
 export function audience(admission: HolderAdmission): string {
-  return read(admission).facts.matchedAudience;
+  return read(admission).context.facts.matchedAudience;
 }

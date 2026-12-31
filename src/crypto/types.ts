@@ -15,3 +15,10 @@ export type BackendPublicKey = { readonly [brand]: "bap-backend-public-key" };
  * @category Request verification
  */
 export type BackendId = "node" | "portable";
+
+/** @internal */
+export interface HashSnapshot {
+  copy(): HashSnapshot;
+  update(chunk: Uint8Array): void;
+  digest(): Uint8Array;
+}

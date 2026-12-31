@@ -1,4 +1,4 @@
-// The crypto backend contract: six functions and one constant. Type-only: this module emits an empty
+// The crypto backend contract: backend functions. Type-only: this module emits an empty
 // .js, and its .d.ts is what the "#crypto" package import resolves to for every type checker. The two
 // implementations are ./node.ts (node:crypto) and ./portable.ts (@noble), selected by the package.json
 // "imports" conditions (bap-portable, deno, bun, workerd, worker, node, types, default). Node source
@@ -7,7 +7,7 @@
 // The profile modules (../ed25519.ts, ../es256.ts) own every protocol gate (widths, the strict Ed25519
 // rule S1, the P-256 point, range and low-S checks) and call a backend only after those gates pass. A
 // backend computes, it never decides policy: both implementations accept exactly the same inputs.
-import type { BackendId, BackendPublicKey } from "./types.js";
+import type { BackendId, BackendPublicKey, HashSnapshot } from "./types.js";
 
 /** @internal */
 export declare const BACKEND_ID: BackendId;
@@ -44,3 +44,7 @@ export declare function p256Verify(key: BackendPublicKey, message: Uint8Array, s
 
 /** @internal */
 export declare function digestEqual(a: Uint8Array, b: Uint8Array): boolean;
+
+// A fresh hash context that can be copied without retaining the input chunks.
+/** @internal */
+export declare function sha256Snapshot(): HashSnapshot;

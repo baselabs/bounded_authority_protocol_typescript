@@ -19,7 +19,7 @@ export { equalBytes as digestEqual } from "@noble/curves/utils.js";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 as nobleSha256, sha512 } from "@noble/hashes/sha2.js";
 import { checkedParts } from "./parts.js";
-import type { BackendId, BackendPublicKey } from "./types.js";
+import type { BackendId, BackendPublicKey, HashSnapshot } from "./types.js";
 
 /** @internal */
 export const BACKEND_ID: BackendId = "portable";
@@ -46,6 +46,19 @@ export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
   const h = nobleSha256.create();
   for (const p of checkedParts(parts)) h.update(p);
   return h.digest();
+}
+
+function snapshot(hash: ReturnType<typeof nobleSha256.create>): HashSnapshot {
+  return {
+    copy: () => snapshot(hash.clone()),
+    update: chunk => { hash.update(chunk); },
+    digest: () => hash.digest(),
+  };
+}
+
+/** @internal */
+export function sha256Snapshot(): HashSnapshot {
+  return snapshot(nobleSha256.create());
 }
 
 // ---- Ed25519 ----

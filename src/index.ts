@@ -180,3 +180,6 @@ export type { ExpectedHolder, ExpectedInvocation, HolderAdmission, RequestClassi
 
 /** Canonical signed HTTP responses verified against caller-pinned request and context digests. */
 export * as signedResponse from "./signed_response.js";
+
+/** Detached artifact proof verification and streaming artifact digests. */
+export * as detachedArtifact from "./detached_artifact.js";

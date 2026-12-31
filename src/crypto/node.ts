@@ -1,11 +1,11 @@
 // The node:crypto backend (contract: ./backend.ts). These are the bodies that lived in ../ed25519.ts and
 // ../es256.ts through 0.6.0, moved without a behavior change. This is the only module in the package
 // that imports node:crypto (test/decoupling.test.ts) or uses Buffer.
-import { createHash, createPublicKey, timingSafeEqual, verify as verifySig, type KeyObject } from "node:crypto";
+import { createHash, createPublicKey, timingSafeEqual, verify as verifySig, type Hash, type KeyObject } from "node:crypto";
 import { base64urlEncode } from "../base64url.js";
 import { utf8Str } from "../json.js";
 import { checkedParts } from "./parts.js";
-import type { BackendId, BackendPublicKey } from "./types.js";
+import type { BackendId, BackendPublicKey, HashSnapshot } from "./types.js";
 
 /** @internal */
 export const BACKEND_ID: BackendId = "node";
@@ -25,6 +25,19 @@ export function sha256Concat(parts: readonly Uint8Array[]): Uint8Array {
   const h = createHash("sha256");
   for (const p of checkedParts(parts)) h.update(Buffer.from(p.buffer, p.byteOffset, p.byteLength));
   return new Uint8Array(h.digest());
+}
+
+function snapshot(hash: Hash): HashSnapshot {
+  return {
+    copy: () => snapshot(hash.copy()),
+    update: chunk => { hash.update(chunk); },
+    digest: () => new Uint8Array(hash.digest()),
+  };
+}
+
+/** @internal */
+export function sha256Snapshot(): HashSnapshot {
+  return snapshot(createHash("sha256"));
 }
 
 // The SPKI DER for an Ed25519 public key: SEQUENCE { AlgId, BIT STRING <32 raw bytes> }. The 12-byte
