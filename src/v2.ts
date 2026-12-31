@@ -1240,25 +1240,61 @@ export function decodeGrant(compact: Uint8Array, bounds?: Bounds): Result<GrantD
     const seg = parseCompact(compact, b);
     const { kid } = parseGrantHeader(seg, b);
     const p = jsonDecode(seg.payloadBytes, b);
-    validateGrantPayload(p, b);
-    if (p.t !== "object") fail("decode_grant: payload object");
-    const pobj = p;
-    const iss = requireStringOrUri(pobj.v.get("iss"), "iss", b);
-    const jti = requireStringOrUri(pobj.v.get("jti"), "jti", b);
-    const aud = extractAudience(pobj.v.get("aud"), b);
-    const iat = requireInt(pobj.v.get("iat"), "iat");
-    const nbf = requireInt(pobj.v.get("nbf"), "nbf");
-    const exp = requireInt(pobj.v.get("exp"), "exp");
-    if (!(iat < exp) || !(nbf < exp)) fail("grant: times coherent");
-    const cnf = pobj.v.get("cnf")!;
-    requireObjectExact(cnf, ["jkt"], "grant cnf");
-    const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
-    return {
-      keyId: kid, issuer: iss, grantId: jti, audiences: aud,
-      issuedAt: iat, notBefore: nbf, expiresAt: exp,
-      holderThumbprint: jkt, verification: "not_evaluated" as const,
-    };
+    return decodeGrantPayload(p, b, kid);
   });
+}
+
+/** @internal */
+export function decodeGrantPayload(p: Tagged, b: Bounds, kid: string): GrantDecoded {
+  validateGrantPayload(p, b);
+  if (p.t !== "object") fail("decode_grant: payload object");
+  const pobj = p;
+  const iss = requireStringOrUri(pobj.v.get("iss"), "iss", b);
+  const jti = requireStringOrUri(pobj.v.get("jti"), "jti", b);
+  const aud = extractAudience(pobj.v.get("aud"), b);
+  const iat = requireInt(pobj.v.get("iat"), "iat");
+  const nbf = requireInt(pobj.v.get("nbf"), "nbf");
+  const exp = requireInt(pobj.v.get("exp"), "exp");
+  if (!(iat < exp) || !(nbf < exp)) fail("grant: times coherent");
+  const cnf = pobj.v.get("cnf")!;
+  requireObjectExact(cnf, ["jkt"], "grant cnf");
+  const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
+  return {
+    keyId: kid, issuer: iss, grantId: jti, audiences: aud,
+    issuedAt: iat, notBefore: nbf, expiresAt: exp,
+    holderThumbprint: jkt, verification: "not_evaluated" as const,
+  };
+}
+
+/** @internal */
+export interface ParsedV2Grant {
+  readonly segments: CompactSegments;
+  readonly decoded: GrantDecoded;
+  readonly operations: ReadonlyMap<string, readonly Selector[]>;
+}
+
+/** @internal */
+export function readGrantOperations(payload: Tagged, bounds: Bounds): ReadonlyMap<string, readonly Selector[]> {
+  assert(payload.t === "object", "grant: payload object");
+  const ops = payload.v.get("operations");
+  assert(ops?.t === "array", "grant: operations");
+  const operations = new Map<string, readonly Selector[]>();
+  for (const op of ops.v) {
+    assert(op.t === "object", "grant: operation object");
+    const name = requireOperation(op.v.get("name"), "name", bounds);
+    const selectors = op.v.get("selectors");
+    assert(selectors?.t === "array" && !operations.has(name), "grant: selectors");
+    operations.set(name, selectors.v.map(selector => parseSelector(selector, bounds)));
+  }
+  return operations;
+}
+
+/** @internal */
+export function standardGrant(compact: Uint8Array, bounds: Bounds): ParsedV2Grant {
+  const segments = parseCompact(compact, bounds);
+  const { kid } = parseGrantHeader(segments, bounds);
+  const payload = jsonDecode(segments.payloadBytes, bounds);
+  return { segments, decoded: decodeGrantPayload(payload, bounds, kid), operations: readGrantOperations(payload, bounds) };
 }
 
 /**
@@ -1317,49 +1353,29 @@ export function decodeProof(compact: Uint8Array, bounds?: Bounds): Result<ProofD
 export function verifyGrant(compact: Uint8Array, trusted: TrustedIssuer, expected: ExpectedGrant): Result<GrantFacts> {
   return trying(() => {
     closedShape([compact, trusted, expected], ["bytes", "object", "object"]);
-    // Validate the trusted issuer structure before dereferencing publicKey or keyId. Null,
-    // missing fields and wrong types must return the closed error without a native TypeError.
-    if (trusted === null || trusted === undefined) fail("verify_grant: trusted issuer required");
-    if (!(trusted.publicKey instanceof Uint8Array) || trusted.publicKey.length !== 32) fail("verify_grant: issuer key width");
-    if (typeof trusted.keyId !== "string") fail("verify_grant: issuer key id");
-    // Evaluation time and clock skew must be integers, and skew must be nonnegative. A range-
-    // only check would admit fractional times.
-    if (!Number.isInteger(expected.evaluationTime)) fail("verify_grant: integer evaluation time");
-    // The reference resolves Bounds.coerce(expected.bounds) once (runtime.ex:186) and threads it
-    // into validate_expected_grant (clock_skew <= bounds.clock_skew) + every bound-sensitive check
-    // below. A caller tightening via expected.bounds now actually takes effect.
     const b = coerceBounds(expected.bounds ?? MAXIMUM_BOUNDS);
-    if (!Number.isInteger(expected.clockSkew) || expected.clockSkew < 0 || expected.clockSkew > resolve(b, "clock_skew" as MaximaKey)) fail("verify_grant: skew");
-    const seg = parseCompact(compact, b);
-    const { kid } = parseGrantHeader(seg, b);
-    if (kid !== trusted.keyId) fail("verify_grant: kid exact");
-    const p = jsonDecode(seg.payloadBytes, b);
-    validateGrantPayload(p, b);
-    if (p.t !== "object") fail("verify_grant: payload object");
-    const pobj = p;
-    const iss = requireStringOrUri(pobj.v.get("iss"), "iss", b);
-    if (iss !== expected.issuer) fail("verify_grant: issuer exact");
-    const aud = extractAudience(pobj.v.get("aud"), b);
-    if (!aud.includes(expected.audience)) fail("verify_grant: audience match");
-    const iat = requireInt(pobj.v.get("iat"), "iat");
-    const nbf = requireInt(pobj.v.get("nbf"), "nbf");
-    const exp = requireInt(pobj.v.get("exp"), "exp");
-    if (!(iat < exp) || !(nbf < exp)) fail("verify_grant: times coherent");
-    if (!(iat <= expected.evaluationTime + expected.clockSkew)) fail("verify_grant: iat window");
-    if (!(nbf <= expected.evaluationTime + expected.clockSkew)) fail("verify_grant: nbf window");
-    if (!(exp > expected.evaluationTime - expected.clockSkew)) fail("verify_grant: exp window");
-    const cnf = pobj.v.get("cnf")!;
-    requireObjectExact(cnf, ["jkt"], "grant cnf");
-    const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
-    const fp = thumbprintRaw(jwkFromPublicKey(trusted.publicKey));
-    const key = importPublicKey(trusted.publicKey, utf8Str(base64urlEncode(fp)));
-    if (!ed25519Verify(seg.signingInput, seg.signature, key)) fail("verify_grant: signature");
-    return redacted({
-      version: VERSION, issuer: iss, grantId: requireStringOrUri(p.v.get("jti"), "jti", b),
-      issuerKeyFingerprint: fp, holderThumbprint: jkt, matchedAudience: expected.audience,
-      issuedAt: iat, notBefore: nbf, expiresAt: exp, authorization: "not_evaluated" as const,
-    }, "V2.GrantFacts");
+    return redacted(verifyParsedGrant(standardGrant(compact, b), trusted, expected, b), "V2.GrantFacts");
   });
+}
+
+/** @internal */
+export function verifyParsedGrant(parsed: ParsedV2Grant, trusted: TrustedIssuer, expected: ExpectedGrant, b: Bounds): GrantFacts {
+  closedShape([trusted, expected], ["object", "object"]);
+  assert(trusted.publicKey instanceof Uint8Array && trusted.publicKey.length === 32 && typeof trusted.keyId === "string",
+    "verify_grant: issuer key");
+  const { keyId, issuer, grantId, audiences, issuedAt, notBefore, expiresAt, holderThumbprint } = parsed.decoded;
+  const { evaluationTime, clockSkew, audience } = expected;
+  assert(Number.isInteger(evaluationTime) && Number.isInteger(clockSkew) && clockSkew >= 0 && clockSkew <= resolve(b, "clock_skew"),
+    "verify_grant: evaluation time and skew");
+  assert(keyId === trusted.keyId && issuer === expected.issuer && audiences.includes(audience), "verify_grant: expected claims");
+  assert(issuedAt <= evaluationTime + clockSkew && notBefore <= evaluationTime + clockSkew && expiresAt > evaluationTime - clockSkew,
+    "verify_grant: validity window");
+  const fingerprint = thumbprintRaw(jwkFromPublicKey(trusted.publicKey));
+  const key = importPublicKey(trusted.publicKey, utf8Str(base64urlEncode(fingerprint)));
+  const { signingInput, signature } = parsed.segments;
+  assert(ed25519Verify(signingInput, signature, key), "verify_grant: signature");
+  return { version: VERSION, issuer, grantId, issuerKeyFingerprint: fingerprint, holderThumbprint, matchedAudience: audience,
+    issuedAt, notBefore, expiresAt, authorization: "not_evaluated" };
 }
 
 /**
@@ -1439,11 +1455,17 @@ export function verifyGrant(compact: Uint8Array, trusted: TrustedIssuer, expecte
  * ```
  */
 export function checkEnvelope(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedRequest): Result<EnvelopeFacts> {
+  return checkHttpEnvelope(grantCompact, proofCompact, expected);
+}
+
+/** @internal */
+export function checkHttpEnvelope(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedRequest,
+  parseGrant = standardGrant): Result<EnvelopeFacts> {
   return trying(() => {
     closedShape([grantCompact, proofCompact, expected], ["bytes", "bytes", "object"]);
     const bounds = coerceBounds(expected.bounds ?? MAXIMUM_BOUNDS);
     const requestHash = invocationDigest(expected, bounds);
-    const context = authenticateHttp(grantCompact, proofCompact, expected, bounds);
+    const context = authenticateHttp(grantCompact, proofCompact, expected, bounds, parseGrant);
     const result = bindHttpRequest(context, expected, requestHash);
     if (!result.ok) fail("check_envelope: grant operation or selector");
     return result.value;
@@ -1458,7 +1480,8 @@ function invocationDigest(expected: ExpectedInvocation, bounds: Bounds): Uint8Ar
   return computeRequestDigest(expected.operation, expected.castArguments, bounds);
 }
 
-function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedHolder, b: Bounds) {
+function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedHolder, b: Bounds,
+  parseGrant = standardGrant) {
   closedShape([expected.issuer, expected.audience, expected.method, expected.targetUri], ["str", "str", "str", "str"]);
   const t = expected.trustedIssuer;
   // A null/wrong-typed trustedIssuer (or any structured- input field) must fail closed as
@@ -1481,31 +1504,8 @@ function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, ex
   }
   const expectedUri = uriNormalize(strUtf8(expected.targetUri), b);
   if (!expectedUri.ok || utf8Str(expectedUri.value) !== expected.targetUri) fail("check_envelope: expected target_uri");
-  // --- verify grant (issuer signature + context) ---
-  const gseg = parseCompact(grantCompact, b);
-  const { kid: gkid } = parseGrantHeader(gseg, b);
-  if (gkid !== t.keyId) fail("check_envelope: grant kid");
-  const gp = jsonDecode(gseg.payloadBytes, b);
-  validateGrantPayload(gp, b);
-  if (gp.t !== "object") fail("check_envelope: grant payload");
-  const gobj = gp;
-  const giss = requireStringOrUri(gobj.v.get("iss"), "iss", b);
-  if (giss !== expected.issuer) fail("check_envelope: issuer");
-  const gaud = extractAudience(gobj.v.get("aud"), b);
-  if (!gaud.includes(expected.audience)) fail("check_envelope: audience");
-  const giat = requireInt(gobj.v.get("iat"), "iat");
-  const gnbf = requireInt(gobj.v.get("nbf"), "nbf");
-  const gexp = requireInt(gobj.v.get("exp"), "exp");
-  // CheckEnvelope must enforce grant-time coherence (iat<exp, nbf<exp), mirroring the reference's
-  // coherent_times? (runtime.ex:872-875) which fires at parse time. decodeGrant and verifyGrant
-  // already check this; checkEnvelope had its own inline path that omitted it.
-  if (!(giat < gexp) || !(gnbf < gexp)) fail("check_envelope: grant times coherent");
-  if (!(giat <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant iat");
-  if (!(gnbf <= expected.evaluationTime + expected.clockSkew)) fail("check_envelope: grant nbf");
-  if (!(gexp > expected.evaluationTime - expected.clockSkew)) fail("check_envelope: grant exp");
-  const gfp = thumbprintRaw(jwkFromPublicKey(t.publicKey));
-  const gkey = importPublicKey(t.publicKey, utf8Str(base64urlEncode(gfp)));
-  if (!ed25519Verify(gseg.signingInput, gseg.signature, gkey)) fail("check_envelope: grant signature");
+  const grant = parseGrant(grantCompact, b);
+  const verified = verifyParsedGrant(grant, t, expected, b);
   // --- verify proof (holder signature) ---
   const pseg = parseCompact(proofCompact, b);
   const { holderThumbprint, holderKey } = parseProofHeader(pseg, b);
@@ -1540,28 +1540,13 @@ function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, ex
   } else {
     if (!ppNonce || ppNonce.t !== "string" || utf8Str(ppNonce.v) !== expected.nonce.value) fail("check_envelope: nonce mismatch");
   }
-  // Holder thumbprint must match grant cnf.jkt.
-  const cnf = gobj.v.get("cnf")!;
-  requireObjectExact(cnf, ["jkt"], "grant cnf");
-  const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
-  if (!bytesEqual(jkt, holderThumbprint)) fail("check_envelope: holder thumbprint");
-  const ops = gobj.v.get("operations");
-  if (ops?.t !== "array") fail("check_envelope: operations");
-  const operations = new Map<string, readonly Selector[]>();
-  for (const op of ops.v) {
-    if (op.t !== "object") fail("check_envelope: operation object");
-    const name = requireOperation(op.v.get("name"), "name", b);
-    const selectors = op.v.get("selectors");
-    if (selectors?.t !== "array" || operations.has(name)) fail("check_envelope: selectors");
-    operations.set(name, selectors.v.map(selector => parseSelector(selector, b)));
-  }
+  if (!bytesEqual(verified.holderThumbprint, holderThumbprint)) fail("check_envelope: holder thumbprint");
   return {
-    bounds: b, holderPublicKey: holderKey, operations,
+    bounds: b, holderPublicKey: holderKey, operations: grant.operations,
     facts: {
-      version: VERSION, issuer: giss,
-      grantId: requireStringOrUri(gobj.v.get("jti"), "jti", b),
-      issuerKeyFingerprint: gfp, holderThumbprint, matchedAudience: expected.audience,
-      grantIssuedAt: giat, grantNotBefore: gnbf, grantExpiresAt: gexp,
+      version: VERSION, issuer: verified.issuer, grantId: verified.grantId, issuerKeyFingerprint: verified.issuerKeyFingerprint,
+      holderThumbprint, matchedAudience: verified.matchedAudience,
+      grantIssuedAt: verified.issuedAt, grantNotBefore: verified.notBefore, grantExpiresAt: verified.expiresAt,
       proofId: requireStringOrUri(pp.v.get("jti"), "jti", b), invocationId, operation, uri: htu,
       grantHash: athRaw, requestHash, proofIssuedAt: piat, authorization: "not_evaluated" as const,
     },

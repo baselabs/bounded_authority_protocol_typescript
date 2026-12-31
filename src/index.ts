@@ -67,7 +67,7 @@ export { localLoopbackHttpUriNormalize } from "./uri.js";
  * major 1.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v2.md#substitutions
  */
-export * as v2 from "./v2.js";
+export * as v2 from "./v2_facade.js";
 
 /**
  * Contract-major 3 uses ES256 over P-256, v:3 payloads and BAP3 domain separators. Raw public keys are
@@ -186,3 +186,6 @@ export * as detachedArtifact from "./detached_artifact.js";
 
 /** Canonical MCP tool-call artifact preparation. */
 export * as toolCallArtifact from "./tool_call_artifact.js";
+
+/** Canonical major-2 offline grant verification and signed offline limits. */
+export * as offlineGrant from "./offline_grant.js";

@@ -13,6 +13,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Verify major-2 offline grants and read their signed use limits and counter scope.
 - Prepare canonical MCP tool-call artifacts from raw JSON-RPC requests.
 - Fingerprint detached artifact recovery and bind host retention records to verified artifact facts.
 - Verify detached artifact envelope and holder bindings and hash artifacts incrementally.

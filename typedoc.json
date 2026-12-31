@@ -64,6 +64,7 @@
     "docs/how-to/test-your-integration.md",
     "docs/how-to/upgrading.md",
     "docs/how-to/verify-across-runtimes.md",
+    "docs/how-to/verify-an-offline-grant.md",
     "docs/how-to/verify-a-detached-artifact.md",
     "docs/how-to/verify-a-holder.md",
     "docs/how-to/verify-a-signed-response.md",
