@@ -57,6 +57,7 @@
     "docs/how-to/local-loopback.md",
     "docs/how-to/operations-observability.md",
     "docs/how-to/pair-with-a-signer.md",
+    "docs/how-to/project-host-action.md",
     "docs/how-to/recipes.md",
     "docs/how-to/rotate-keys.md",
     "docs/how-to/test-your-integration.md",

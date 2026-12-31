@@ -166,3 +166,6 @@ export * as contentAssertionEs256 from "./content_assertion_es256.js";
 export * as actionApproval from "./action_approval.js";
 
 export { deniedPublicKeyFingerprint, deniedPublicKeyFingerprints } from "./denied_keys.js";
+
+/** Declared host action projection and ciphertext commitments. */
+export * as hostProjection from "./host_projection.js";

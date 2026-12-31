@@ -16,4 +16,6 @@ import { core as holderCustodyAttestation } from "./holder_custody_attestation.j
 
 import { core as authenticatedOperations } from "./authenticated_operations.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations];
+import { core as hostProjection } from "./host_projection.js";
+
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection];
