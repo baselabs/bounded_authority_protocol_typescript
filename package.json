@@ -111,6 +111,7 @@
     "conformance:consumption-record": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_consumption_record.ts",
     "conformance:delegated-grant": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_delegated_grant.ts",
     "conformance:approval-document": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_approval_document.ts",
+    "conformance:cross-surface": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_cross_surface.ts",
     "conformance:evidence-archive": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_evidence_archive.ts",
     "conformance:effect-statement": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_effect_statement.ts",
     "conformance:session-bounds": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_session_bounds.ts",

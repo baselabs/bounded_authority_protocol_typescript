@@ -94,6 +94,10 @@ export function expectedOutcome(path: string, file: string, c: Record<string, un
     const expected = c.expected as { verdict: string; offline_count: number };
     return expected.verdict === "valid" ? expected : { verdict: expected.verdict };
   }
+  if (path === catalogue["cross-surface"]) {
+    if (typeof c.request_digest !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(c.request_digest)) stop(`${c.id}: cross-surface request digest`);
+    return c.request_digest;
+  }
   if (path === catalogue["query-projection"]) return queryOutcome(c.expected);
   if (path === catalogue["permission-answer"] && file === "digest-cases.json") {
     const members = ["digest", "canonical_request", "preimage"];
@@ -195,6 +199,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       : path === catalogue["signed-response-http"] ? Number(index.response_cases) + Number(index.body_digest_cases)
       : path === catalogue["detached-artifact"] || path === catalogue["permission-answer"] ? Number(index.proof_cases) + Number(index.digest_cases)
       : path === catalogue["offline-grant"] ? 72
+      : path === catalogue["cross-surface"] ? 6
       : path === catalogue["offline-chain"] ? 12
       : path === catalogue["delegated-grant"] ? 90
       : path === catalogue["budget-assertion"] ? 87
