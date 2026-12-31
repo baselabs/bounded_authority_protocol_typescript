@@ -16,7 +16,12 @@ const COMPARISONS = new Set(["eq", "ne", "lt", "lte", "gt", "gte"]);
  * Complete projected query in the tagged JSON argument algebra.
  * @category Query projection
  */
-export type ObjectValue = Extract<Tagged, { t: "object" }>;
+export interface ObjectValue {
+  /** Tagged JSON object. */
+  readonly t: "object";
+  /** Decoded member names mapped to tagged values. */
+  readonly v: ReadonlyMap<string, Tagged>;
+}
 
 /**
  * Coerced schema value. The descriptor carries the explicit number tag.
@@ -63,7 +68,12 @@ export interface NormalizedQuery {
   /** Sort paths and directions in precedence order. */
   readonly sort: readonly (readonly [FieldPath, "asc" | "desc"])[];
   /** Present limit and offset after engine defaults. */
-  readonly page: { readonly limit?: number; readonly offset?: number };
+  readonly page: {
+    /** Largest number of rows the query may return. */
+    readonly limit?: number;
+    /** Number of leading rows the query skips. */
+    readonly offset?: number;
+  };
 }
 
 function text(value: unknown, maximum: number, nonempty = false): Uint8Array {
@@ -402,7 +412,9 @@ export function artifact(value: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Result
   return trying(() => {
     const b = coerceBounds(bounds);
     const encoded = render(normalize(value, b, true), b);
-    jsonDecode(encoded, b);
+    // jsonDecode applies the fixed number maxima. JCS writes the float 3.0 as the integer 3, so apply the
+    // caller's own limits to the bytes that decode will read back.
+    jcsEncode(jsonDecode(encoded, b), b);
     return encoded;
   });
 }
