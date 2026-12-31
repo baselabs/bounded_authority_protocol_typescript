@@ -1,6 +1,6 @@
 import { p256Key, p256Verify } from "#crypto";
 import type { BackendPublicKey } from "./crypto/types.js";
-import { assert, fail } from "./error.js";
+import { assert, fail, trying, type Result } from "./error.js";
 
 // ES256 verification uses the selected crypto backend under spec/bap-v3.md and RFC 7518 section
 // 3.4. Before calling it, validate the 65-byte uncompressed SEC1 point, coordinate ranges and
@@ -35,11 +35,16 @@ function bytesToBigInt(bytes: Uint8Array): bigint {
   return v;
 }
 
-// Every producer requires a 64-byte raw r || s with 0 < r < n and 0 < s <= floor(n/2).
-// Producers refuse noncanonical signatures without normalizing them. es256VerifyStrict shares
-// this rule; es256Verify keeps inline gates whose diagnostic messages are pinned by the
-// nonvacuity tests. This helper is internal. See spec/bap-v3.md section 3.2.
-/** @internal */
+/**
+ * Checks the canonical raw ES256 signature encoding required by major 3.
+ * @category Canonical bytes
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3 } from "@bounded-authority-protocol/verifier";
+ * assert.equal(v3.canonicalSignature(new Uint8Array(64)), false);
+ * ```
+ */
 export function canonicalSignature(signature: Uint8Array): boolean {
   if (!(signature instanceof Uint8Array) || signature.length !== 64) return false;
   const r = bytesToBigInt(signature.subarray(0, 32));
@@ -64,6 +69,96 @@ export function validateEcPublicKey(rawKey: Uint8Array): void {
   const y = bytesToBigInt(rawKey.subarray(33, 65));
   if (x >= P || y >= P) fail("es256: coordinate not less than the field prime");
   if (!pointOnCurve(x, y)) fail("es256: point not on the curve");
+}
+
+/**
+ * Checks the uncompressed SEC1 encoding and curve membership of a P-256 public key.
+ * @category Keys and trust
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3 } from "@bounded-authority-protocol/verifier";
+ * assert.equal(v3.acceptablePublicKey(new Uint8Array(65)), false);
+ * ```
+ */
+export function acceptablePublicKey(rawKey: Uint8Array): boolean {
+  if (!(rawKey instanceof Uint8Array)) return false;
+  return trying(() => validateEcPublicKey(rawKey)).ok;
+}
+
+function writeScalar(raw: Uint8Array, offset: number, scalar: bigint): void {
+  for (let index = offset + 31; index >= offset; index--) {
+    raw[index] = Number(scalar & 0xffn);
+    scalar >>= 8n;
+  }
+}
+
+function isScalar(value: bigint): boolean {
+  return value > 0n && value < N;
+}
+
+/**
+ * Converts a raw ES256 signature to low-S for signing integrations. Invalid scalars refuse.
+ * @category Canonical bytes
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3 } from "@bounded-authority-protocol/verifier";
+ * const signature = new Uint8Array(64);
+ * signature[31] = signature[63] = 1;
+ * assert.deepEqual(v3.normalizeLowS(signature), { ok: true, value: signature });
+ * ```
+ */
+export function normalizeLowS(signature: Uint8Array): Result<Uint8Array> {
+  return trying(() => {
+    assert(signature instanceof Uint8Array && signature.length === 64, "es256: signature width");
+    const r = bytesToBigInt(signature.subarray(0, 32));
+    const s = bytesToBigInt(signature.subarray(32));
+    assert(isScalar(r) && isScalar(s), "es256: signature scalar");
+    const raw = new Uint8Array(signature);
+    if (s > HALF_N) writeScalar(raw, 32, N - s);
+    return raw;
+  });
+}
+
+function readDerScalar(der: Uint8Array, offset: number): { value: bigint; end: number } {
+  const width = der[offset + 1];
+  assert(der[offset] === 2 && width !== undefined && width >= 1 && width <= 33, "es256: DER integer");
+  const start = offset + 2;
+  const end = start + width;
+  assert(end <= der.length, "es256: truncated DER integer");
+  const first = der[start]!;
+  assert(first < 0x80 && (first !== 0 || width === 1 || der[start + 1]! >= 0x80), "es256: DER integer form");
+  const value = bytesToBigInt(der.subarray(start, end));
+  assert(isScalar(value), "es256: DER integer range");
+  return { value, end };
+}
+
+/**
+ * Converts a strict DER ECDSA signature to raw `r || s`, preserving the original scalar values.
+ * @category Canonical bytes
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3 } from "@bounded-authority-protocol/verifier";
+ * const raw = v3.derToRaw(Uint8Array.of(48, 6, 2, 1, 1, 2, 1, 1));
+ * assert.ok(raw.ok);
+ * assert.equal(v3.canonicalSignature(raw.value), true);
+ * ```
+ */
+export function derToRaw(signature: Uint8Array): Result<Uint8Array> {
+  return trying(() => {
+    assert(signature instanceof Uint8Array && signature.length >= 8 && signature.length <= 72,
+      "es256: DER signature width");
+    assert(signature[0] === 0x30 && signature[1] === signature.length - 2, "es256: DER sequence");
+    const r = readDerScalar(signature, 2);
+    const s = readDerScalar(signature, r.end);
+    assert(s.end === signature.length, "es256: trailing DER bytes");
+    const raw = new Uint8Array(64);
+    writeScalar(raw, 0, r.value);
+    writeScalar(raw, 32, s.value);
+    return raw;
+  });
 }
 
 // Import a previously validated SEC1 key into the backend, recording its census fingerprint

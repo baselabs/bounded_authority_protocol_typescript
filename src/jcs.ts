@@ -44,13 +44,14 @@ export function jcsEncode(value: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Uint8
 //     object key byte_size <= key_bytes. total_nodes incremented + checked at every node.
 function emit(value: Tagged, parts: Uint8Array[], bounds: Bounds, level: number, nodes: number): number {
   const depth = resolve(bounds, "depth" as MaximaKey);
+  if (value === null || typeof value !== "object") fail("jcs: tagged value required");
   switch (value.t) {
     case "null":
       if (level > depth) fail("jcs: depth bound");
       parts.push(STR_NULL);
       return nextNode(nodes, bounds);
     case "bool":
-      if (level > depth) fail("jcs: depth bound");
+      if (typeof value.v !== "boolean" || level > depth) fail("jcs: boolean");
       parts.push(value.v ? STR_TRUE : STR_FALSE);
       return nextNode(nodes, bounds);
     case "int":
@@ -61,7 +62,7 @@ function emit(value: Tagged, parts: Uint8Array[], bounds: Bounds, level: number,
       parts.push(strUtf8(formatInt(value.v)));
       return nextNode(nodes, bounds);
     case "float":
-      if (level > depth || Math.abs(value.v) > resolve(bounds, "float_magnitude" as MaximaKey)) fail("jcs: float bound");
+      if (!Number.isFinite(value.v) || level > depth || Math.abs(value.v) > resolve(bounds, "float_magnitude" as MaximaKey)) fail("jcs: float bound");
       parts.push(strUtf8(formatFloat(value.v)));
       return nextNode(nodes, bounds);
     case "string":
@@ -71,11 +72,11 @@ function emit(value: Tagged, parts: Uint8Array[], bounds: Bounds, level: number,
       // rejects invalid UTF-8. A programmatically-built JString with invalid bytes would otherwise
       // reach escapeString → the fatal TextDecoder and throw TypeError past the closed-Result
       // contract. Validate UTF-8 here and fail closed (Err) instead.
-      if (level > depth || value.v.length > resolve(bounds, "string_bytes" as MaximaKey) || !isValidUtf8(value.v)) fail("jcs: string bound");
+      if (!(value.v instanceof Uint8Array) || level > depth || value.v.length > resolve(bounds, "string_bytes" as MaximaKey) || !isValidUtf8(value.v)) fail("jcs: string bound");
       parts.push(escapeString(value.v, bounds));
       return nextNode(nodes, bounds);
     case "array": {
-      if (level >= depth || value.v.length > resolve(bounds, "array_items" as MaximaKey)) fail("jcs: array bound");
+      if (!Array.isArray(value.v) || level >= depth || value.v.length > resolve(bounds, "array_items" as MaximaKey)) fail("jcs: array bound");
       let n = nextNode(nodes, bounds);
       parts.push(LBRACKET);
       for (let i = 0; i < value.v.length; i++) {
@@ -86,14 +87,17 @@ function emit(value: Tagged, parts: Uint8Array[], bounds: Bounds, level: number,
       return n;
     }
     case "object": {
-      if (level >= depth || value.v.size > resolve(bounds, "object_members" as MaximaKey)) fail("jcs: object bound");
+      if (!(value.v instanceof Map) || level >= depth || value.v.size > resolve(bounds, "object_members" as MaximaKey)) fail("jcs: object bound");
       const keyBytes = resolve(bounds, "key_bytes" as MaximaKey);
       let n = nextNode(nodes, bounds);
       // RFC 8785 §3.2.3: object names sorted by unsigned UTF-16 code unit sequence.
-      const names = [...value.v.keys()].sort(utf16Sort);
+      const names = [...value.v.keys()];
       for (const name of names) {
-        if (strUtf8(name).length > keyBytes) fail("jcs: key_bytes bound");
+        if (typeof name !== "string") fail("jcs: object member name");
+        const bytes = strUtf8(name);
+        if (bytes.length > keyBytes || utf8Str(bytes) !== name) fail("jcs: object member name");
       }
+      names.sort(utf16Sort);
       parts.push(LBRACE);
       for (let i = 0; i < names.length; i++) {
         if (i > 0) parts.push(COMMA);

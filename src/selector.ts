@@ -1,8 +1,8 @@
-import { fail } from "./error.js";
+import { assert, fail, trying, type Result } from "./error.js";
 import { jcsEncode } from "./jcs.js";
-import { utf8Str, type Tagged } from "./json.js";
+import { strUtf8, utf8Str, type Tagged } from "./json.js";
 import { typedProject } from "./digest.js";
-import { resolve, type Bounds, MAXIMUM_BOUNDS, type MaximaKey } from "./bounds.js";
+import { coerceBounds, resolve, type Bounds, MAXIMUM_BOUNDS, type MaximaKey } from "./bounds.js";
 
 // Closed selector algebra (spec/bap-v1.md § Selectors, L179-199; REQ1-SELECTOR-closed-set).
 // Three recognized member sets. `all` may use any of them and ignores the
@@ -267,4 +267,95 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
+}
+
+// Contract majors 2 and 3 also support same-tag inclusive numeric ranges.
+type ListSelector = Selector | { readonly kind: "lte" | "gte"; readonly path: string[]; readonly value: Tagged };
+
+function validateListSelector(selector: ListSelector, bounds: Bounds, ranges: boolean): void {
+  assert(selector !== null && typeof selector === "object", "selector list: selector");
+  if (selector.kind === "all") return;
+  assert(Array.isArray(selector.path) && selector.path.length > 0 &&
+    selector.path.length <= resolve(bounds, "path_segments"), "selector list: path");
+  for (const name of selector.path) {
+    assert(typeof name === "string", "selector list: path name");
+    const bytes = strUtf8(name);
+    assert(bytes.length > 0 && bytes.length <= resolve(bounds, "key_bytes") && utf8Str(bytes) === name,
+      "selector list: path name");
+  }
+  switch (selector.kind) {
+    case "equals":
+      jcsEncode(selector.value, bounds);
+      return;
+    case "one_of":
+      assert(Array.isArray(selector.values) && selector.values.length > 0 &&
+        selector.values.length <= resolve(bounds, "one_of_values"), "selector list: candidates");
+      for (const candidate of selector.values) jcsEncode(candidate, bounds);
+      return;
+    case "lte":
+    case "gte":
+      assert(ranges && (selector.value?.t === "int" || selector.value?.t === "float"), "selector list: numeric bound");
+      jcsEncode(selector.value, bounds);
+      return;
+    default:
+      fail("selector list: unknown kind");
+  }
+}
+
+// Both operands have passed JCS validation. Compare within those bounds without generating a
+// second, larger tagged projection of the same value.
+function sameValue(left: Tagged, right: Tagged): boolean {
+  switch (left.t) {
+    case "null": return right.t === "null";
+    case "bool": return right.t === "bool" && left.v === right.v;
+    case "int": return right.t === "int" && left.v === right.v;
+    case "float": return right.t === "float" && left.v === right.v;
+    case "string": return right.t === "string" && bytesEqual(left.v, right.v);
+    case "array":
+      return right.t === "array" && left.v.length === right.v.length &&
+        left.v.every((value, index) => sameValue(value, right.v[index]!));
+    case "object":
+      if (right.t !== "object" || left.v.size !== right.v.size) return false;
+      for (const [name, value] of left.v) {
+        const other = right.v.get(name);
+        if (other === undefined || !sameValue(value, other)) return false;
+      }
+      return true;
+  }
+}
+
+function listSelectorMatches(selector: ListSelector, args: Tagged): boolean {
+  if (selector.kind === "all") return true;
+  const value = traversePath(args, selector.path);
+  if (value === undefined) return false;
+  if (selector.kind === "equals") return sameValue(value, selector.value);
+  if (selector.kind === "one_of") return selector.values.some(candidate => sameValue(value, candidate));
+  if ((value.t !== "int" && value.t !== "float") || selector.value.t !== value.t) return false;
+  return selector.kind === "lte" ? value.v <= selector.value.v : value.v >= selector.value.v;
+}
+
+/** @internal */
+export function classifySelectors(selectors: readonly ListSelector[], args: Tagged, bounds: Bounds,
+  ranges: boolean): "match" | "outside" {
+  const limits = coerceBounds(bounds);
+  assert(Array.isArray(selectors) && selectors.length > 0 && selectors.length <= resolve(limits, "selectors"),
+    "selector list: count");
+  jcsEncode(args, limits);
+  for (const selector of selectors) validateListSelector(selector, limits, ranges);
+  return selectors.every(selector => listSelectorMatches(selector, args)) ? "match" : "outside";
+}
+
+/**
+ * Checks the complete major-1 selector list against tagged arguments and optional tightened bounds.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { jsonDecode, matchAll, strUtf8 } from "@bounded-authority-protocol/verifier";
+ * const args = jsonDecode(strUtf8('{"count":2}'));
+ * assert.equal(matchAll([{ kind: "equals", path: ["count"], value: { t: "int", v: 2 } }], args).ok, true);
+ * ```
+ */
+export function matchAll(selectors: readonly Selector[], args: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Result<void> {
+  return trying(() => assert(classifySelectors(selectors, args, bounds, false) === "match", "selector list: mismatch"));
 }

@@ -10,6 +10,12 @@ export const MAXIMA = {
   compact_bytes: 65536,
   /** Maximum content size in bytes. */
   content_bytes: 65536, // spec/bap-content-assertion-v1.md: exact external content bytes, tightenable.
+  /** Maximum exact HTTP response body size in bytes. */
+  response_body_bytes: 16777216,
+  /** Maximum detached artifact size in bytes. */
+  artifact_bytes: 1073741824,
+  /** Maximum retained artifact location size in UTF-8 bytes. */
+  retention_location_bytes: 8192,
   /** Maximum encoded segment size in bytes. */
   encoded_segment_bytes: 32768,
   /** Maximum decoded segment size in bytes. */

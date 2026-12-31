@@ -19,7 +19,7 @@ import {
 import { importEcPublicKey, es256Verify, validateEcPublicKey, canonicalSignature, _resetCensus } from "./es256.js";
 import { sha256, sha256Concat } from "./ed25519.js";
 import { digestWithPrefix, typedProject } from "./digest.js";
-import { semanticIdentity, floatZeroFree, integralFloatFree } from "./selector.js";
+import { classifySelectors, semanticIdentity, floatZeroFree, integralFloatFree } from "./selector.js";
 import { uriNormalize } from "./uri.js";
 import { jcsEncode } from "./jcs.js";
 import { resolve, coerceBounds, boundsNew, boundsMaximum, MAXIMUM_BOUNDS, MAXIMA, type Bounds, type MaximaKey } from "./bounds.js";
@@ -847,6 +847,21 @@ export function selectorMatches(sel: Selector, castArguments: Tagged): boolean {
     return false;
   }
   return rangeMatches(target, sel.value, sel.kind);
+}
+
+/**
+ * Checks the complete major-3 selector list, including same-tag inclusive numeric ranges.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v3, jsonDecode, strUtf8 } from "@bounded-authority-protocol/verifier";
+ * const args = jsonDecode(strUtf8('{"count":2}'));
+ * assert.equal(v3.matchAll([{ kind: "lte", path: ["count"], value: { t: "int", v: 2 } }], args).ok, true);
+ * ```
+ */
+export function matchAll(selectors: readonly Selector[], args: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Result<void> {
+  return trying(() => assert(classifySelectors(selectors, args, bounds, true) === "match", "selector list: mismatch"));
 }
 
 // --- shared closed-header / claim validators (derived from spec/bap-v2.md + RFCs) ---
@@ -3836,3 +3851,5 @@ export { boundsNew, boundsMaximum, MAXIMUM_BOUNDS, MAXIMA };
 export { uriNormalize, typedProject };
 export type { Bounds, SigningInput, MaximaKey };
 void strUtf8; void _resetCensus; void resolve; void boundsNew;
+
+export { acceptablePublicKey, canonicalSignature, derToRaw, normalizeLowS } from "./es256.js";

@@ -14,7 +14,7 @@ import { parseCompact, assembleSegments, scanCompact, type SigningInput, type Co
 import { jwkFromPublicKey, thumbprintRaw, jwkEncodePublic, jwkDecodePublic, thumbprint } from "./jwk.js";
 import { importPublicKey, ed25519Verify, sha256, sha256Concat, signatureGate, _resetCensus } from "./ed25519.js";
 import { digestWithPrefix, typedProject } from "./digest.js";
-import { semanticIdentity, floatZeroFree, integralFloatFree } from "./selector.js";
+import { classifySelectors, semanticIdentity, floatZeroFree, integralFloatFree } from "./selector.js";
 import { uriNormalize } from "./uri.js";
 import { jcsEncode } from "./jcs.js";
 import { resolve, coerceBounds, boundsNew, boundsMaximum, MAXIMUM_BOUNDS, MAXIMA, type Bounds, type MaximaKey } from "./bounds.js";
@@ -847,6 +847,21 @@ export function selectorMatches(sel: Selector, castArguments: Tagged): boolean {
     return false;
   }
   return rangeMatches(target, sel.value, sel.kind);
+}
+
+/**
+ * Checks the complete major-2 selector list, including same-tag inclusive numeric ranges.
+ * @category Request verification
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { v2, jsonDecode, strUtf8 } from "@bounded-authority-protocol/verifier";
+ * const args = jsonDecode(strUtf8('{"count":2}'));
+ * assert.equal(v2.matchAll([{ kind: "lte", path: ["count"], value: { t: "int", v: 2 } }], args).ok, true);
+ * ```
+ */
+export function matchAll(selectors: readonly Selector[], args: Tagged, bounds: Bounds = MAXIMUM_BOUNDS): Result<void> {
+  return trying(() => assert(classifySelectors(selectors, args, bounds, true) === "match", "selector list: mismatch"));
 }
 
 // --- shared closed-header / claim validators (derived from spec/bap-v2.md + RFCs) ---
