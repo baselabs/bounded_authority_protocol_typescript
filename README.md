@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/@bounded-authority-protocol/verifier)](https://www.npmjs.com/package/@bounded-authority-protocol/verifier)
 [![Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)
 ![REUSE status](https://api.reuse.software/badge/github.com/baselabs/bounded_authority_protocol_typescript)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/baselabs/bounded_authority_protocol_typescript/blob/main/LICENSE)
 
 The Bounded Authority Protocol (BAP) TypeScript verifier helps developers check what an agent
 can prove about one call. The receiving service checks a signed grant and a holder's signed
