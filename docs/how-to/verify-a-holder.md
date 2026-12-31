@@ -6,14 +6,16 @@ group: How-to
 # Verify a holder before casting arguments
 
 Use staged verification when your HTTP receiver needs a verified holder identity to choose a
-request version before casting arguments. Choose one contract major for both stages.
+request version before casting arguments. Choose one contract major for both stages. Keep the
+enrolled issuer key, incoming method and target, arrival time, and pending invocation and nonce
+state in the host.
 
 1. Call `verifyHolder` with the raw grant and proof and the host's trusted issuer, time, nonce,
    method and normalized target. This checks both signatures and the holder binding.
 2. Read `holderAdmission.holderThumbprint` to choose the version. Cast the request and call the
    same major's `checkRequest` with the admission, invocation ID, operation and tagged arguments.
-3. Apply host authorization and reserve the invocation under the host's replay policy after
-   the request checks succeed.
+3. Apply host authorization and check live revocation. Reserve the invocation under the host's
+   replay policy before acting.
 
 The following example shows major 2 with real signed credentials. A receiver obtains the grant
 and proof from its HTTP request and supplies the trusted issuer key independently.
@@ -67,6 +69,10 @@ assert.equal(holderAdmission.holderThumbprint(admission.value).length, 32);
 const verified = v2.checkRequest(admission.value, { invocationId, operation, castArguments });
 assert.ok(verified.ok);
 assert.equal(verified.value.authorization, "not_evaluated");
+const wrongArguments = jsonDecode(strUtf8('{"id":"another-file"}'));
+assert.deepEqual(v2.checkRequest(admission.value, {
+  invocationId, operation, castArguments: wrongArguments,
+}), { ok: false });
 ```
 
 Use `classifyRequest` when a caller needs to distinguish a verified request outside the grant
@@ -79,3 +85,5 @@ see [Project a host action](project-host-action.md).
 
 For artifacts without an HTTP target, use the staged calls in `detachedArtifact`. See
 [Verify a detached artifact](verify-a-detached-artifact.md).
+
+See the [holder admission specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-holder-admission.md).
