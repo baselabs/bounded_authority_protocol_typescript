@@ -87,6 +87,9 @@ function queryOutcome(value: unknown): unknown {
 
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
+  if (path === catalogue["session-bounds"] && (c.kind === "canonical" || c.kind === "containment")) {
+    return c.kind === "canonical" && c.expected === "valid" ? { verdict: "valid", canonical: c.canonical, digest: c.digest } : { verdict: c.expected };
+  }
   if (path === catalogue["offline-chain"]) {
     const expected = c.expected as { verdict: string; offline_count: number };
     return expected.verdict === "valid" ? expected : { verdict: expected.verdict };

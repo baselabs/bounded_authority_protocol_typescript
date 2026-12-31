@@ -69,10 +69,12 @@ function claims(protectedBytes: Uint8Array, payloadBytes: Uint8Array, b: Bounds)
   assert(payload.t === "object" && equal(jcsEncode(payload, b), payloadBytes), "offline grant: canonical payload");
   const offline = payload.v.get("ba_offline");
   assert(offline !== undefined, "offline grant: missing limits");
-  payload.v.delete("ba_offline");
-  const decoded = decodeGrantPayload(payload, b, header.keyId);
+  const fields = new Map(payload.v);
+  fields.delete("ba_offline");
+  const ordinary: Tagged = { t: "object", v: fields };
+  const decoded = decodeGrantPayload(ordinary, b, header.keyId);
   const limits = decodeOfflineLimits(offline, decoded.issuedAt, decoded.expiresAt, decoded.audiences.length, b);
-  return { decoded, limits, operations: readGrantOperations(payload, b) };
+  return { decoded, limits, operations: readGrantOperations(ordinary, b) };
 }
 
 /** @internal */
@@ -92,9 +94,10 @@ export function produceOfflineGrant(grant: GrantProducer, limits: Limits, b: Bou
   const header = jsonDecode(base64urlDecode(ordinary.value.protectedSegment, decodedLimit), b);
   const payload = jsonDecode(base64urlDecode(ordinary.value.payloadSegment, decodedLimit), b);
   assert(header.t === "object" && payload.t === "object", "offline grant: signing segments");
-  header.v.set("typ", wireString(OFFLINE_TYPE));
-  payload.v.set("ba_offline", encodeOfflineLimits(limits, grant.issuedAt, grant.expiresAt, grant.audiences.length, b));
-  const protectedBytes = jcsEncode(header, b), payloadBytes = jcsEncode(payload, b);
+  const headerFields = new Map(header.v), payloadFields = new Map(payload.v);
+  headerFields.set("typ", wireString(OFFLINE_TYPE));
+  payloadFields.set("ba_offline", encodeOfflineLimits(limits, grant.issuedAt, grant.expiresAt, grant.audiences.length, b));
+  const protectedBytes = jcsEncode({ t: "object", v: headerFields }, b), payloadBytes = jcsEncode({ t: "object", v: payloadFields }, b);
   assert(protectedBytes.length <= decodedLimit && payloadBytes.length <= decodedLimit, "offline grant: decoded segments");
   const protectedSegment = base64urlEncode(protectedBytes), payloadSegment = base64urlEncode(payloadBytes);
   assert(Math.max(protectedSegment.length, payloadSegment.length, 86) <= resolve(b, "encoded_segment_bytes") &&

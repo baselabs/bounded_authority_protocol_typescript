@@ -70,6 +70,8 @@
     "docs/how-to/verify-a-delegation.md",
     "docs/how-to/verify-a-budget-assertion.md",
     "docs/how-to/verify-a-budget-window.md",
+    "docs/how-to/verify-session-bounds.md",
+    "docs/how-to/verify-an-enforcement-acknowledgment.md",
     "docs/how-to/verify-a-detached-artifact.md",
     "docs/how-to/verify-a-holder.md",
     "docs/how-to/verify-a-permission-answer.md",

@@ -4,13 +4,12 @@ import { parseCompact, scanCompact, type SigningInput } from "./compact.js";
 import { bytes, equal, exact, int, integer, string } from "./content_assertion_stages.js";
 import { artifactHash, shape } from "./detached_artifact_fields.js";
 import { sha256 } from "./ed25519.js";
-import { assert } from "./error.js";
+import { assert, InvalidError } from "./error.js";
 import { jcsEncode } from "./jcs.js";
 import { jsonDecode, strUtf8, utf8Str, type Tagged } from "./json.js";
 import { jwkDecodePublic, jwkEncodePublic, publicKeyThumbprintRaw } from "./jwk.js";
 import { decodeOfflineLimits, encodeOfflineLimits, parseOfflineGrant, type Limits } from "./offline_grant_codec.js";
 import { decodeGrantPayload, grantSigningInput, readGrantOperations, standardGrant, type GrantProducer, type ParsedV2Grant } from "./v2.js";
-import { InvalidError } from "./error.js";
 
 const type = "ba+cap-delegated";
 const text = (value: string): Tagged => ({ t: "string", v: strUtf8(value) });
@@ -50,10 +49,12 @@ export function parseDelegatedGrant(compact: Uint8Array, b: Bounds): ParsedDeleg
   const depth = int(p.v.get("ba_depth"));
   assert(depth >= 0 && depth <= 16, "delegation: depth");
   const offline = p.v.get("ba_offline");
-  for (const field of ["ba_dlg", "ba_depth", "ba_offline"]) p.v.delete(field);
-  const decoded = decodeGrantPayload(p, b, signerId);
+  const fields = new Map(p.v);
+  for (const field of ["ba_dlg", "ba_depth", "ba_offline"]) fields.delete(field);
+  const ordinary: Tagged = { t: "object", v: fields };
+  const decoded = decodeGrantPayload(ordinary, b, signerId);
   const limits = offline === undefined ? null : decodeOfflineLimits(offline, decoded.issuedAt, decoded.expiresAt, decoded.audiences.length, b);
-  return { segments, decoded, operations: readGrantOperations(p, b), parentDigest, signerPublicKey, depth, limits };
+  return { segments, decoded, operations: readGrantOperations(ordinary, b), parentDigest, signerPublicKey, depth, limits };
 }
 
 /** @internal */
@@ -83,11 +84,12 @@ export function prepareDelegatedGrant(value: Grant, b: Bounds): SigningInput {
   const maxDecoded = resolve(b, "decoded_segment_bytes");
   const payload = jsonDecode(base64urlDecode(standard.value.payloadSegment, maxDecoded), b);
   assert(payload.t === "object", "delegation: grant payload");
-  payload.v.set("ba_dlg", text(utf8Str(base64urlEncode(sha256(parentCompact)))));
-  payload.v.set("ba_depth", { t: "int", v: depth });
-  if (offline !== null) payload.v.set("ba_offline", encodeOfflineLimits(offline, ordinary.issuedAt, ordinary.expiresAt, ordinary.audiences.length, b));
+  const fields = new Map(payload.v);
+  fields.set("ba_dlg", text(utf8Str(base64urlEncode(sha256(parentCompact)))));
+  fields.set("ba_depth", { t: "int", v: depth });
+  if (offline !== null) fields.set("ba_offline", encodeOfflineLimits(offline, ordinary.issuedAt, ordinary.expiresAt, ordinary.audiences.length, b));
   const header: Tagged = { t: "object", v: new Map([["alg", text("EdDSA")], ["typ", text(type)], ["jwk", jwk]]) };
-  const hb = jcsEncode(header, b), pb = jcsEncode(payload, b);
+  const hb = jcsEncode(header, b), pb = jcsEncode({ t: "object", v: fields }, b);
   assert(Math.max(hb.length, pb.length, 64) <= maxDecoded, "delegation: decoded segments");
   // The produced extended objects must meet decoder bounds as well as encoder bounds.
   jsonDecode(hb, b);
