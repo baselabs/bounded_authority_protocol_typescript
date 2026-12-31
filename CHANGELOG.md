@@ -15,6 +15,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - State the time unit for anchor times and key windows in the archives notebook.
 
+### Changed
+
+- List the protocol profiles this package verifies in
+  [Compatibility](docs/topics/compatibility.md#protocol-coverage), and add action approvals and
+  holder custody to the cheatsheet.
+- Remove maintainer procedures from the guides.
+
 ## [3.0.1] - 2026-12-28
 
 This release corrects and reorganizes the documentation. The API, wire formats and verdicts are

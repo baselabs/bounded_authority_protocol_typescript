@@ -132,8 +132,7 @@ Contributions are licensed under Apache-2.0, as section 5 of the license describ
 every commit carries a Developer Certificate of Origin sign-off (`git commit -s`). See
 [IPR.md](IPR.md).
 
-## Maintainer checks
+## Git hooks
 
-Install the tracked hooks with `bash scripts/install-hooks.sh`. Local confidential-identifier
-checks require an ignored owner policy; contributors without it get an inactive notice.
-See [Maintainer checks](docs/how-to/maintainer-checks.md) for activation, coverage and the standalone guard tests. Public CI uses only synthetic identifiers.
+Install the tracked hooks with `bash scripts/install-hooks.sh`. The hooks print an inactive notice
+unless a maintainer has configured the local identifier check. Contributors need no configuration.

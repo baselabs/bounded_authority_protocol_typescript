@@ -24,6 +24,16 @@ See [Verify a grant across runtimes](../how-to/verify-across-runtimes.md) for De
 and browser commands. Treat in-page verification as display output. The service that owns
 the trusted keys verifies the original artifacts before it makes an authorization decision.
 
+## Protocol coverage
+
+This package verifies contract-majors 1, 2 and 3, the local-loopback profile, role attestations,
+holder custody attestations, content assertions and action approvals.
+
+It does not verify the profiles added in protocol release 2.1.0, such as signed files and tool calls,
+delegation, offline grants, budgets, agent sessions and evidence archives. Use the Elixir library
+for them. The [protocol changelog](https://github.com/baselabs/bounded_authority_protocol/blob/main/CHANGELOG.md)
+lists each one with its guide.
+
 ## Cryptography backends
 
 | Condition (in resolution order) | Backend | Typical use |

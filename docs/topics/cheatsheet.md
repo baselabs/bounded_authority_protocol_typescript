@@ -20,6 +20,8 @@ Use this page to choose a verifier entry point for a request, artifact, or diagn
 | Verify role | `roleAttestation.verifyAttestation` | host decides enrollment and role policy |
 | Verify content | `contentAssertion.verifyAssertion` | exact bytes, schema and attestor policy are host-owned |
 | Verify lineage | `contentAssertion.verifySuccessor` | provide both signed compacts and their expected contexts |
+| Verify an approval | `actionApproval.verifyEddsa` / `actionApproval.verifyEs256` | take the request revision and eligible roles from your own operation |
+| Verify holder custody | `holderCustodyAttestation.verifyAttestation` | host decides which attestors and custody classes to accept |
 | Handle refusal | `if (!result.ok)` | no reason or partial value; refuse admission |
 | Log safely | explicit approved fields | no credentials or facts spreading |
 

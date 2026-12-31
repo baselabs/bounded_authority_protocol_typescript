@@ -17,5 +17,3 @@ The exact published npm imports and saved outputs are visible in each notebook o
 - [Chains and anchored archives](../notebooks/chains-and-archives.ipynb)
 - [Role attestations](../notebooks/role-attestations.ipynb)
 - [Content assertions and successors](../notebooks/content-assertions.ipynb)
-
-Maintainers: notebook checks are described in [Contributing](../../CONTRIBUTING.md).

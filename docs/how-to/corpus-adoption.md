@@ -61,7 +61,7 @@ Links and special files are refused. Every conformance core checks this digest o
 runtime lane, even when only one corpus is run.
 
 For a candidate, `version` and `checksum` are JSON null and `candidate` is the full lowercase
-40-character monorepo commit SHA. The other members and index pins follow the same rules. A
+40-character commit SHA of the protocol repository. The other members and index pins follow the same rules. A
 candidate is for amendment verification with the candidate commands below. The artifact job compares candidate bytes against the immutable commit archive. Its promotion
 gate (`offline --main`) and publication require a released source.
 
@@ -94,7 +94,7 @@ digest derived from the corpus, independently of the per-case comparator.
 
 ## Candidate verification
 
-The GitHub commit archive over HTTPS is the equivalent of archiving a monorepo commit's subtree.
+The GitHub commit archive over HTTPS is the equivalent of archiving a protocol commit's subtree.
 The tool uses `https://codeload.github.com/baselabs/bounded_authority_protocol/tar.gz/<commit>`
 and selects only that commit's `priv/conformance/`. Pass the full commit SHA under review:
 
@@ -116,9 +116,8 @@ corepack pnpm check:corpus:release
 The weekly `corpus-adoption.yml` workflow finds the newest non-retired eligible Hex version,
 vendors it transactionally on `automation/adopt-corpus-<version>`, including the generated README
 summary, and pushes that branch. It opens or updates one landing issue, deduplicated by exact
-title across open and closed issues, with the version, branch, compare URL and commit. Infra
-reviews it and runs the maintainer qualification command for the exact commit; the resulting `kci/**` push is the
-only qualification run. Adoption creates no PR and needs only `contents: write` and
+title across open and closed issues, with the version, branch, compare URL and commit. A maintainer
+reviews it and starts qualification for the exact commit. Adoption creates no PR and needs only `contents: write` and
 `issues: write`. Repository permission to create and approve PRs stays disabled. Maintainers
 can run the same selection manually:
 
@@ -185,17 +184,10 @@ the full projection as `verdict_sha256` and the Elixir reference projection as
 checks both index pins and the manifest digest against its own executed outcomes. Offline tests
 check the real entries and reject changes to their counts, digests, fields, and corpus inventory.
 
-## Derived documentation and secret scanning
+## Derived documentation
 
 The marked `corpus-source` block on this page is the only current corpus version/count summary.
 `vendor` and scheduled adoption rewrite it from SOURCE and the snapshot indexes. `check:corpus`
 is offline: it checks the complete tree and indexes, requires the exact generated summary, and
 rejects copied numeric corpus versions/counts elsewhere in tracked docs and workflows. Released
 changelog sections remain historical. Runner counts come from the checked indexes at runtime.
-
-CI installs checksum-verified Gitleaks 8.30.1 with `scripts/install_gitleaks.sh` and scans complete,
-merge-aware history using `.gitleaks.toml`. Developers run `pnpm secrets` with that version on PATH;
-`--check` proves sensitivity in a disposable scratch tree, `--history` scans history only, and the
-default also scans staged and unstaged changes. Rule-scoped anchored corpus path exceptions are
-limited to fixture rules, with byte identity checked against the immutable source artifact. Historical removed paths are limited to the exact commits that carried them;
-non-corpus fixture exceptions still require exact matched bytes and paths.

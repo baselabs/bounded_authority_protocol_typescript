@@ -139,17 +139,9 @@ node --conditions=bap-portable --test
 
 ## Conformance vectors
 
-This repository certifies the verifier against the Hex `bounded_authority_protocol` release named in SOURCE and its
-`priv/conformance/` subtree, preserved at `conformance/priv/conformance/`. `conformance/SOURCE`
-pins the release checksum, entire snapshot tree digest, and all nine indexes. Tests prove
-self-consistency against SOURCE for every file and complete
-execution offline, then compare computed and expected JCS verdict digests in index order.
-CI separately fetches and byte-compares the named release, verifying both Hex checksums.
+Each verifier release passes the full conformance corpus of one published
+[`bounded_authority_protocol`](https://hex.pm/packages/bounded_authority_protocol) release, on both
+backends. [Corpus adoption](corpus-adoption.md) names that release and lists the corpora.
 
-If you implement a protocol surface in another language, use the
-[certified Hex release](https://hex.pm/packages/bounded_authority_protocol) as the artifact.
-[Corpus adoption](corpus-adoption.md) explains SOURCE, vendoring, candidate commits, and the weekly
-adoption branch and landing issue. Infra qualifies the commit on `kci/**` before landing it.
-The npm tarball contains runtime files and public documentation sources. The maintainer-dispatched `publish.yml` requires the newest
-non-retired Hex release after its revert window; new upstream versions do not impose freshness on push CI. Hex outages and retirement of the
-pinned version fail the online artifact job closed.
+If you implement a protocol surface in another language, test it against `priv/conformance/` from
+the same Hex release. The indexes give each file's digest, and the cases carry their expected outcomes.
