@@ -50,3 +50,14 @@ Use `ingestionReferenceDigest` when recording an observed arrival and how it was
 a stable record ID, the host's arrival evaluation time, and either a profile digest of the retained
 bytes or an opaque storage location with an immutable generation. A different observed proof or
 retention record can change this digest even when the recovery fingerprint matches.
+
+## Verify a consumption record
+
+Use `consumptionRecord.encode` within `detachedArtifact` to encode the amount, unit, endpoint,
+recorded event time, grant ID, invocation ID, operation, and sequence as canonical bytes.
+Sign their detached artifact digest with format `io.bounded-authority/consumption-record`.
+
+At the receiver, call `detachedArtifact.consumptionRecord.check` with the raw grant and proof,
+the exact received artifact bytes, and the host's journal record and verification context.
+The check accepts ordinary major-2 and offline grants. Read quantities from the checked record
+and apply host policy to the verified facts.
