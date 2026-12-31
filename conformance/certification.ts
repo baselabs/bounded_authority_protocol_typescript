@@ -48,8 +48,30 @@ function holderOutcome(value: unknown): unknown {
   return { ...expected, facts: Object.fromEntries(admittedClaimFields.map(name => [name, facts[name]])) };
 }
 
+function recoverySurface(expected: Record<string, unknown>, name: string): unknown {
+  const surface = expected[name];
+  const outcome = typeof surface === "string" ? expected : surface as Record<string, unknown>;
+  const verdict = typeof surface === "string" ? surface : outcome.verdict;
+  const material = (typeof surface === "string" ? expected : outcome.material) as Record<string, unknown>;
+  return verdict === "valid" ? { verdict, digest: material.fingerprint_base64url, request: material.request_jcs_hex } : { verdict };
+}
+
+function artifactDigestOutcome(file: string, entry: Record<string, unknown>): unknown {
+  const expected = entry.expected as Record<string, unknown>;
+  if (entry.surface === "json_boundary_before_recovery" || entry.surface === "json_boundary_before_ingestion") {
+    return { verdict: expected.verdict, boundary: "json" };
+  }
+  if (file.startsWith("recovery-cases-")) {
+    return { members: recoverySurface(expected, "members"), facts: recoverySurface(expected, "facts"),
+      ...(entry.runtime_argument === undefined ? {} : { boundary: "native" }) };
+  }
+  const material = expected.material as { digest_base64url: string } | undefined;
+  return material === undefined ? { verdict: expected.verdict } : { verdict: expected.verdict, digest: material.digest_base64url };
+}
+
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
+  if (path === catalogue["detached-artifact-digests"]) return artifactDigestOutcome(file, c);
   if (Object.hasOwn(c, "expected")) {
     const value = path === catalogue["holder-admission"] ? holderOutcome(c.expected) : c.expected;
     jcs(value); return value;
@@ -99,7 +121,8 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       if (f.bytes !== undefined && f.bytes !== bytes.length) stop(`${path}/${f.path}: recorded byte count mismatch`);
       if ((major ? hash64(bytes) : hashHex(bytes)) !== (major ? f.sha256_base64url : f.sha256)) stop(`${path}/${f.path}: recorded digest mismatch`);
       let records: Record<string, unknown>[] = [];
-      if (f.path.endsWith(".json")) {
+      const isArtifactCase = f.path.startsWith("recovery-cases-") || f.path.startsWith("ingestion-cases-");
+      if (f.path.endsWith(".json") && (path !== catalogue["detached-artifact-digests"] || isArtifactCase)) {
         const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
         // The typed corpus distinguishes numbers written with float lexemes from integer inputs.
         const doc: unknown = candidate ? JSON.parse(text, (_key, value: unknown, context?: {source?: string}) => {
@@ -129,7 +152,9 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       byFile.set(f.path, records.length);
       if (f.cases !== undefined && (!Number.isSafeInteger(f.cases) || records.length !== f.cases)) stop(`${f.path}: per-file case count mismatch`);
     }
-    const total = index.total_cases ?? index.case_count ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
+    const ingestion = index.ingestion as { case_count: number } | undefined;
+    const total = (path === catalogue["detached-artifact-digests"] ? Number(index.case_count) + Number(ingestion?.case_count) : undefined)
+      ?? index.total_cases ?? index.case_count ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
       : path === catalogue["role-attestation"] ? index.attestation_cases
       : path === catalogue["signed-response-http"] ? Number(index.response_cases) + Number(index.body_digest_cases)
       : path === catalogue["detached-artifact"] ? Number(index.proof_cases) + Number(index.digest_cases)

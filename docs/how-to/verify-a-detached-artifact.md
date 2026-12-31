@@ -38,3 +38,15 @@ invalid proof or request. Keep the admission within that request flow.
 Send the verification result to the host's policy and replay boundary before acting. For the exact
 claims and digest domains, see the
 [detached artifact specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-detached-artifact.md).
+
+## Identify recovery and retention records
+
+Use `recoveryFingerprint` with the host's authenticated scope and stable caller identity to look up
+earlier work. `recoveryFingerprintForFacts` accepts those same host values and typed arguments
+alongside artifact facts. It checks the request digest before deriving the fingerprint. Re-signing
+the same invocation does not change its recovery fingerprint.
+
+Use `ingestionReferenceDigest` when recording an observed arrival and how it was retained. Supply
+a stable record ID, the host's arrival evaluation time, and either a profile digest of the retained
+bytes or an opaque storage location with an immutable generation. A different observed proof or
+retention record can change this digest even when the recovery fingerprint matches.

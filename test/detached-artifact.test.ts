@@ -139,3 +139,38 @@ test("holder admissions refuse cross-binding use even in major 2 and retain admi
   assert.deepEqual(detachedArtifact.checkRequest(admission.value, invocation), normal);
   assert.equal(normal.value.artifactFormat, artifactFormat);
 });
+
+test("recovery binds tagged arguments and stable work identity while ingestion binds observed evidence", () => {
+  const { grant, proof, expected, invocation } = fixture();
+  const result = detachedArtifact.checkEnvelope(grant, proof, { ...expected, ...invocation });
+  assert.ok(result.ok);
+  const facts = result.value;
+  const context = { authorityScope: "records", callerIdentity: "reader", castArguments: invocation.castArguments };
+  const { invocationId, grantHash, artifactDigest, artifactFormat, operation } = facts;
+  const members = { ...context, invocationId, grantHash, artifactDigest, artifactFormat, operation };
+  const byMembers = detachedArtifact.recoveryFingerprint(members);
+  assert.ok(byMembers.ok);
+  assert.deepEqual(detachedArtifact.recoveryFingerprintForFacts(facts, context), byMembers);
+  const changedProof = { ...facts, proofId: "a-later-arrival", proofIssuedAt: facts.proofIssuedAt + 1 };
+  assert.deepEqual(detachedArtifact.recoveryFingerprintForFacts(changedProof, context), byMembers);
+  assert.deepEqual(detachedArtifact.recoveryFingerprintForFacts(facts, { ...context,
+    castArguments: jsonDecode(strUtf8('{"count":3.0}')) }), refused);
+  assert.deepEqual(detachedArtifact.recoveryFingerprintForFacts({ ...facts, grantExpiresAt: facts.grantIssuedAt }, context), refused);
+
+  const record = { recordId: "arrival-1", evaluationTime: 13, retention: { kind: "bytes_digest" as const, digest: artifactDigest } };
+  const observed = detachedArtifact.ingestionReferenceDigest(facts, record);
+  assert.ok(observed.ok);
+  const later = detachedArtifact.ingestionReferenceDigest(changedProof, record);
+  assert.ok(later.ok);
+  assert.notDeepEqual(later, observed);
+  assert.notDeepEqual(detachedArtifact.ingestionReferenceDigest(facts, { ...record, evaluationTime: 14 }), observed);
+  const retained = detachedArtifact.ingestionReferenceDigest(facts, { ...record,
+    retention: { kind: "immutable_pointer", location: "records/current\0", generation: "revision 1" } });
+  assert.ok(retained.ok);
+  assert.notDeepEqual(retained, observed);
+  assert.deepEqual(detachedArtifact.ingestionReferenceDigest(facts, { ...record,
+    retention: { kind: "immutable_pointer", location: "x".repeat(8193), generation: "revision 1" } }), refused);
+  assert.deepEqual(detachedArtifact.ingestionReferenceDigest(facts, null as unknown as typeof record), refused);
+  const hidden = Object.defineProperty({ ...facts }, "extra", { value: true });
+  assert.deepEqual(detachedArtifact.ingestionReferenceDigest(hidden, record), refused);
+});

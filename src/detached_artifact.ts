@@ -7,6 +7,7 @@ import { base64urlEncode } from "./base64url.js";
 import { coerceBounds, MAXIMUM_BOUNDS, resolve, type Bounds } from "./bounds.js";
 import { assembleSegments, parseCompact, scanCompact, type SigningInput } from "./compact.js";
 import { bytes, digest, exact, identifier, int, integer, kid, object, string } from "./content_assertion_stages.js";
+import { artifactHash, invocationId, operation, shape } from "./detached_artifact_fields.js";
 import { acceptablePublicKey, sha256, verifyStrict } from "./ed25519.js";
 import { assert, trying, type Result } from "./error.js";
 import type { EnvelopeFacts } from "./facts.js";
@@ -20,6 +21,8 @@ import { parseSelector, requestDigest, verifyGrant, type ProofProducer, type Sel
 
 export { artifactDigest, artifactDigestFinal, artifactDigestInit, artifactDigestUpdate } from "./detached_artifact_digest.js";
 export type { ArtifactDigestState } from "./detached_artifact_digest.js";
+export { ingestionReferenceDigest, recoveryFingerprint, recoveryFingerprintForFacts } from "./detached_artifact_records.js";
+export type { IngestionRecord, RecoveryContext, RecoveryMembers, Retention } from "./detached_artifact_records.js";
 
 const TYPE = "ba+artifact-proof";
 const CLAIMS = ["v", "jti", "iat", "ba_inv", "ba_op", "ath", "ba_req", "ba_art", "ba_art_f"];
@@ -120,28 +123,6 @@ export type ArtifactRequestClassification = Result<ArtifactFacts> | {
   /** Verified bindings without a reason for the refusal. */
   readonly outside: OutsideFacts;
 };
-
-function shape(input: unknown, required: readonly string[], optional?: string): void {
-  object(input);
-  assert(required.every(key => Object.hasOwn(input, key)) && Reflect.ownKeys(input).every(key =>
-    typeof key === "string" && (key === optional || required.includes(key))), "detached artifact: members");
-}
-
-function operation(value: unknown, b: Bounds): asserts value is string {
-  assert(typeof value === "string" && value.length > 0 && value.length <= resolve(b, "operation_bytes") && !/[^\x20-\x7e]/.test(value),
-    "detached artifact: operation or format");
-}
-
-function invocationId(value: unknown): asserts value is string {
-  assert(typeof value === "string" && value.length === 36 &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value),
-    "detached artifact: invocation id");
-}
-
-function artifactHash(value: unknown): asserts value is Uint8Array {
-  bytes(value, 32);
-  assert(value.some(byte => byte !== 0), "detached artifact: zero digest");
-}
 
 function nonce(value: unknown, b: Bounds): asserts value is string {
   assert(typeof value === "string" && value.length > 0 && value.length <= resolve(b, "nonce_bytes"), "detached artifact: nonce");

@@ -1,7 +1,7 @@
 import { strUtf8, type Tagged } from "../../src/json.js";
 import { CoreAbort } from "./types.js";
 
-class FloatLexeme {
+export class FloatLexeme {
   constructor(readonly value: number) {}
 }
 
@@ -20,6 +20,7 @@ export function tagged(value: unknown): Tagged {
   if (typeof value === "boolean") return { t: "bool", v: value };
   if (typeof value === "number") return { t: "int", v: value };
   if (typeof value === "string") return { t: "string", v: strUtf8(value) };
+  if (value instanceof Uint8Array) return { t: "string", v: value };
   if (value instanceof FloatLexeme) return { t: "float", v: value.value };
   if (Array.isArray(value)) return { t: "array", v: value.map(tagged) };
   if (typeof value === "object") {
