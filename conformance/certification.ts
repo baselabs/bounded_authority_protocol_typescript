@@ -157,8 +157,8 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     const cases: CertifiedCase[] = [], ids = new Set<string>(), byFile = new Map<string, number>();
     for (const f of files) {
       const bytes = source.read(`${dir}/${f.path}`), major = Object.hasOwn(f, "sha256_base64url");
-      if (f.bytes !== undefined && f.bytes !== bytes.length) stop(`${path}/${f.path}: recorded byte count mismatch`);
       if ((major ? hash64(bytes) : hashHex(bytes)) !== (major ? f.sha256_base64url : f.sha256)) stop(`${path}/${f.path}: recorded digest mismatch`);
+      if (f.bytes !== undefined && f.bytes !== bytes.length) stop(`${path}/${f.path}: recorded byte count mismatch`);
       let records: Record<string, unknown>[] = [];
       const isArtifactCase = f.path.startsWith("recovery-cases-") || f.path.startsWith("ingestion-cases-");
       const isQueryRelation = path === catalogue["query-projection"] && f.path === "relations.json";
@@ -186,7 +186,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
             (c.binding === "artifact" && c.major !== 2)) stop(`${path}/${id}: invalid major or binding`);
           id = `${c.major}/${c.binding}/${bareId}`;
         }
-        if (ids.has(id)) return stop(`${path}: duplicate case id ${id}`);
+        if (ids.has(id)) return stop(`${path}: duplicate or invalid case id ${id}`);
         ids.add(id); cases.push({id, file: f.path, value: expectedOutcome(path, f.path, c), data: c});
       }
       byFile.set(f.path, records.length);

@@ -60,7 +60,7 @@ export const core: Core = {
           if (!rebuilt.ok || base64url(rebuilt.value) !== row.document || base64url(raw(utf8Str(input.value.payloadSegment))) !== base64url(decoded.value.grant) || terms.value.grantId !== "grant-1") {
             failures.push(`${entry.id}: document producer or issued grant`);
           }
-          const invocation = row.arguments === undefined ? undefined : approvalDocument.invocationDigest(decoded.value.grant, "read", tagged(row.arguments), bounds);
+          const invocation = row.arguments === undefined || row.arguments === null ? undefined : approvalDocument.invocationDigest(decoded.value.grant, "read", tagged(row.arguments), bounds);
           if (invocation && !invocation.ok) failures.push(`${entry.id}: document invocation`);
           actual = { verdict: "valid", digest: base64url(digest.value), grant_payload: base64url(decoded.value.grant),
             signing_input: `${utf8Str(input.value.protectedSegment)}.${utf8Str(input.value.payloadSegment)}`,
