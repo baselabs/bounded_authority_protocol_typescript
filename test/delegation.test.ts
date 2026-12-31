@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { test } from "node:test";
-import { base64urlEncode, contentAssertion, delegation, jsonDecode, offlineGrant, publicKeyThumbprintRaw, strUtf8, utf8Str, v2,
+import { base64urlDecode, base64urlEncode, contentAssertion, delegation, jsonDecode, offlineGrant, publicKeyThumbprintRaw, strUtf8, utf8Str, v2,
   type Result, type SigningInput } from "../src/index.js";
 
 const refused = { ok: false };
@@ -111,4 +111,38 @@ test("an online leaf keeps ancestor freshness and refuses wider or wrongly bound
   assert.deepEqual(floatZero, refused);
   assert.deepEqual(delegation.checkChain(null as unknown as delegation.Chain, expected), refused);
   assert.deepEqual(delegation.withdrawalContent(new Uint8Array(32), [new Uint8Array(32), new Uint8Array(32)]), refused);
+});
+
+
+test("a child cannot replace a root's float-zero range bound with integer zero", () => {
+  const issuerKey = generateKeyPairSync("ed25519"), holder = generateKeyPairSync("ed25519"), receiver = generateKeyPairSync("ed25519");
+  const fields = { issuer, audiences: [audience], issuedAt: 10, notBefore: 12, expiresAt: 90 };
+  const range: v2.SelectorInput = { kind: "gte", path: ["remaining"], value: { t: "int", v: 0 } };
+  const unaffected = { name: "records.list", selectors: ["all" as const] };
+  const prepared = v2.grantSigningInput({ ...fields, keyId, grantId: "legacy-root", holderThumbprint: thumb(holder.publicKey),
+    operations: [{ name: op, selectors: [range] }, unaffected] });
+  assert.ok(prepared.ok);
+  const parsed = utf8Str(base64urlDecode(prepared.value.payloadSegment));
+  assert.match(parsed, /"value":0/);
+  // Sign the JSON float lexeme as received on the ordinary major-2 wire.
+  const floatPayload = base64urlEncode(strUtf8(parsed.replace('"value":0', '"value":0.0')));
+  const root = compact({ ok: true, value: { ...prepared.value, payloadSegment: floatPayload } }, issuerKey.privateKey, v2.assembleCompact);
+  const publicKey = raw(issuerKey.publicKey);
+  const rootKey = { keyId, publicKey, validFrom: 0, validBefore: null };
+  assert.ok(v2.verifyGrant(root, { keyId, publicKey }, { issuer, audience, evaluationTime: 25, clockSkew: 0 }).ok);
+  const rootDigest = compactDigest(root);
+  const content = delegation.withdrawalContent(rootDigest, []);
+  assert.ok(content.ok);
+  const hashed = contentAssertion.contentDigest(content.value);
+  assert.ok(hashed.ok);
+  const assertion = compact(contentAssertion.assertionSigningInput({ attestorKeyId: keyId, jti: "withdrawal", iss: issuer, aud: audience,
+    sub: encoded(rootDigest), profile: format, profileDigest: compactDigest(strUtf8(format)), contentDigest: hashed.value,
+    gen: 1, prev: new Uint8Array(32), iat: 20, nbf: 20, exp: 60 }), issuerKey.privateKey, contentAssertion.assembleCompact);
+  const child = (operations: v2.OperationInput[]) => compact(delegation.grantSigningInput({ ...fields, grantId: "child-zero",
+    parentCompact: root, signerPublicKey: raw(holder.publicKey), holderThumbprint: thumb(receiver.publicKey), depth: 0, offline: null, operations }),
+  holder.privateKey, delegation.assembleCompact);
+  const check = (leaf: Uint8Array) => delegation.checkChain({ grants: [root, leaf], withdrawalAssertion: assertion, withdrawalContent: content.value },
+    { rootKeys: [rootKey], issuer, audience, maxDepth: 1, maxWithdrawalAge: 10, evaluationTime: 25, clockSkew: 0 });
+  assert.ok(check(child([unaffected])).ok);
+  assert.deepEqual(check(child([{ name: op, selectors: [range] }])), refused);
 });
