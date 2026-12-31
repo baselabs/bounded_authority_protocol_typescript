@@ -33,7 +33,7 @@ function issuer() {
   const subject = evidenceArchive.lineageSubject(ctx.subject, ctx.schedule);
   assert.ok(subject.ok);
   const sub = subject.value;
-  return (inventory: evidenceArchive.Inventory, gen = 1, prev = zero) => {
+  return (inventory: evidenceArchive.Inventory, gen = 1, prev: Uint8Array = zero) => {
     const bytes = evidenceArchive.encodeInventory(inventory);
     assert.ok(bytes.ok);
     const content = contentAssertion.contentDigest(bytes.value);
