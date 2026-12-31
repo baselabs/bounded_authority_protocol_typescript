@@ -5,7 +5,7 @@ group: How-to
 
 # Check canonical bytes and limits
 
-Use these examples when debugging request digests or input limits in a verifier integration.
+Use these examples to check request digests, input limits, selector matching and key enrollment.
 The [generated API](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)
 documents the primitives and the `MAXIMA` constants.
 
@@ -70,4 +70,61 @@ assert.throws(() => jsonDecode(strUtf8(`{"a":"${"x".repeat(65)}"}`), strict), { 
 assert.throws(() => boundsNew({ compact_bytes: 70_000 }), { name: "InvalidError" }); // widening
 assert.throws(() => boundsNew({ signature_bytes: 32 }), { name: "InvalidError" }); // fixed width
 assert.throws(() => boundsNew({ compact_byte: 10 }), { name: "InvalidError" }); // unknown name
+```
+
+## Check a full selector list
+
+Use the selector parser and `matchAll` from the request's contract major. The list is a
+conjunction. Evaluate it against the same typed arguments passed to the request verifier.
+
+```ts
+import assert from "node:assert/strict";
+import { jsonDecode, strUtf8, v2 } from "@bounded-authority-protocol/verifier";
+
+const selectors = [
+  v2.parseSelector(jsonDecode(strUtf8('{"kind":"equals","path":["scope"],"value":"reports"}'))),
+  v2.parseSelector(jsonDecode(strUtf8('{"kind":"lte","path":["limit"],"value":10}'))),
+];
+assert.ok(v2.matchAll(selectors, jsonDecode(strUtf8('{"scope":"reports","limit":5}'))).ok);
+assert.deepEqual(v2.matchAll(selectors, jsonDecode(strUtf8('{"scope":"reports","limit":5.0}'))), { ok: false });
+```
+
+## Prepare a provider signature for major 3
+
+If the caller's signer returns DER ECDSA, convert it with `v3.derToRaw`, then call
+`v3.normalizeLowS` before assembling the compact. Use `v3.canonicalSignature` to check the raw
+major-3 representation and `v3.acceptablePublicKey` to check an uncompressed P-256 point.
+
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { es256VerifyStrict, strUtf8, v3 } from "@bounded-authority-protocol/verifier";
+
+const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+const jwk = keys.publicKey.export({ format: "jwk" });
+const point = Buffer.concat([Uint8Array.of(4), Buffer.from(jwk.x!, "base64url"), Buffer.from(jwk.y!, "base64url")]);
+assert.equal(v3.acceptablePublicKey(point), true);
+const message = strUtf8("example signing input");
+const raw = v3.derToRaw(sign("sha256", message, keys.privateKey));
+assert.ok(raw.ok);
+const normalized = v3.normalizeLowS(raw.value);
+assert.ok(normalized.ok);
+assert.equal(v3.canonicalSignature(normalized.value), true);
+assert.equal(es256VerifyStrict(message, normalized.value, point), true);
+```
+
+## Refuse a published fixture key at enrollment
+
+Compare the RFC 7638 base64url thumbprint to `deniedPublicKeyFingerprint`. A match identifies a
+public conformance fixture. `deniedPublicKeyFingerprints` returns the complete sorted list for
+preloading into a host's enrollment policy. The host independently establishes trust for every
+key it enrolls.
+
+```ts
+import assert from "node:assert/strict";
+import { deniedPublicKeyFingerprint, deniedPublicKeyFingerprints } from "@bounded-authority-protocol/verifier";
+
+const fixture = deniedPublicKeyFingerprints()[0];
+assert.equal(deniedPublicKeyFingerprint(fixture), true);
+assert.equal(deniedPublicKeyFingerprint("unknown"), false);
 ```
