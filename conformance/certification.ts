@@ -195,6 +195,8 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       : path === catalogue["offline-chain"] ? 12
       : path === catalogue["delegated-grant"] ? 90
       : path === catalogue["budget-assertion"] ? 87
+      : path === catalogue["budget-window"] ? Number(index.attestation_cases) + Number(index.equivocation_cases) +
+        Number(index.grant_digest_cases) + Number(index.headroom_cases) + Number(index.successor_cases)
       : path === catalogue["consumption-record"] ? 31
       : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
     if (!Number.isSafeInteger(total) || cases.length !== total) stop(`${path}: total case count mismatch`);
@@ -209,6 +211,10 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     if (path === catalogue["detached-artifact"]) {
       checkCount("proof_cases", ["proof-cases.json", "proof-edge-cases.json"]);
       checkCount("digest_cases", ["digest-cases.json"]);
+    }
+    if (path === catalogue["budget-window"]) {
+      checkCount("attestation_cases", ["attestation-claim-cases.json", "attestation-structure-cases.json", "attestation-verification-cases.json"]);
+      for (const name of ["equivocation", "grant_digest", "headroom", "successor"]) checkCount(`${name}_cases`, [`${name.replaceAll("_", "-")}-cases.json`]);
     }
     if (path === catalogue["signed-response-http"]) {
       checkCount("body_digest_cases", ["body-digest-cases.json"]);

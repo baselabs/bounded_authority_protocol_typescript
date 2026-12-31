@@ -41,4 +41,6 @@ import { core as offlineChain } from "./offline_chain.js";
 import { core as delegatedGrant } from "./delegated_grant.js";
 import { core as budgetAssertion } from "./budget_assertion.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion];
+import { core as budgetWindow } from "./budget_window.js";
+
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion, budgetWindow];

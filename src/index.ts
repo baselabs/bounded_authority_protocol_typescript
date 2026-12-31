@@ -202,6 +202,9 @@ export * as delegation from "./delegation.js";
 /** Issuer-signed cumulative spend and constrained delegation accounting. */
 export * as budgetAssertion from "./budget_assertion.js";
 
+/** Signed allotments for a durable budget lineage and window. */
+export * as budgetWindow from "./budget_window.js";
+
 /** Typed projection and canonical artifact encoding for schema-resolved queries. */
 export * as queryProjection from "./query_projection.js";
 
