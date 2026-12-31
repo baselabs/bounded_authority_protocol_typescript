@@ -19,7 +19,7 @@ import {
 import { importEcPublicKey, es256Verify, validateEcPublicKey, canonicalSignature, _resetCensus } from "./es256.js";
 import { sha256, sha256Concat } from "./ed25519.js";
 import { digestWithPrefix, typedProject } from "./digest.js";
-import { classifySelectors, semanticIdentity, floatZeroFree, integralFloatFree } from "./selector.js";
+import { classifySelectors, matchesParsedSelector, floatZeroFree, integralFloatFree } from "./selector.js";
 import { uriNormalize } from "./uri.js";
 import { jcsEncode } from "./jcs.js";
 import { resolve, coerceBounds, boundsNew, boundsMaximum, MAXIMUM_BOUNDS, MAXIMA, type Bounds, type MaximaKey } from "./bounds.js";
@@ -802,30 +802,12 @@ function parseSelectorPath(pathV: Tagged | undefined, bounds: Bounds): string[] 
   return names;
 }
 
-// Same-tag INCLUSIVE comparison (spec/bap-v3.md#selectors): each arm pairs identical tags, so a cross-tag
-// or non-numeric operand pair falls through to false rather than comparing numerically.
-function rangeMatches(target: Tagged, bound: Tagged, kind: "lte" | "gte"): boolean {
-  if (target.t === "int" && bound.t === "int") return kind === "lte" ? target.v <= bound.v : target.v >= bound.v;
-  if (target.t === "float" && bound.t === "float") return kind === "lte" ? target.v <= bound.v : target.v >= bound.v;
-  return false; // cross-tag or non-numeric target: fail closed
-}
-
-// Traverse a path over OBJECTS only (paths never index arrays). Returns the value or undefined.
-function traversePath(root: Tagged, path: string[]): Tagged | undefined {
-  let cur: Tagged | undefined = root;
-  for (const name of path) {
-    if (!cur || cur.t !== "object") return undefined;
-    cur = cur.v.get(name);
-  }
-  return cur;
-}
-
 /**
  * Applies one parsed major-3 selector to the cast arguments. `lte` and `gte` are inclusive and
  * match only a same-tag numeric value.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md#selectors
  * @returns Whether the parsed selector matches. A missing path or a value/tag mismatch returns `false`.
- * @throws InvalidError if computing tagged identity violates the bounded JSON contract.
+ * @throws InvalidError if the selector or arguments violate the bounded JSON contract.
  * @category Request verification
  * @example
  * ```ts
@@ -837,18 +819,7 @@ function traversePath(root: Tagged, path: string[]): Tagged | undefined {
  * ```
  */
 export function selectorMatches(sel: Selector, castArguments: Tagged): boolean {
-  if (sel.kind === "all") return true;
-  const target = traversePath(castArguments, sel.path);
-  if (target === undefined) return false; // path required
-  if (sel.kind === "equals") return bytesEqual(semanticIdentity(sel.value), semanticIdentity(target));
-  if (sel.kind === "one_of") {
-    const targetId = semanticIdentity(target);
-    for (const v of sel.values) {
-      if (bytesEqual(semanticIdentity(v), targetId)) return true;
-    }
-    return false;
-  }
-  return rangeMatches(target, sel.value, sel.kind);
+  return matchesParsedSelector(sel, castArguments, true);
 }
 
 /**

@@ -11,12 +11,12 @@ import { coerceBounds, resolve, type Bounds, MAXIMUM_BOUNDS, type MaximaKey } fr
 //   equals   → {kind:"equals", path:[names], value:<JSON>}
 //   one_of   → {kind:"one_of", path:[names], values:[<JSON>...]}
 // path is an array of object-member names (1..32, each 1..128 bytes) traversing OBJECTS only.
-// Semantic identity (REQ1-SELECTOR-semantic-identity) = JCS of the typed-projected form, so the
-// int/float distinction survives (REQ1-SELECTOR-no-tag-collapse).
+// Semantic identity compares tagged values recursively. Canonical identity bytes are available
+// separately through semanticIdentity. Neither operation collapses integer and float tags.
 
 /**
  * A validated closed selector. all always matches; equals and one_of compare tagged semantic identity.
- * Paths traverse objects only; missing members refuse. Integer and float tags never collapse.
+ * Paths traverse objects only. Missing members and a different numeric tag never match.
  * Constraints alone make no authorization decision.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md#selectors
  * @category Canonical bytes
@@ -222,7 +222,7 @@ function traversePath(root: Tagged, path: string[]): Tagged | undefined {
  * Applies one parsed major-1 selector to the cast arguments. A missing path never matches.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v1.md#selectors
  * @returns Whether the parsed selector matches. A missing path or a value/tag mismatch returns `false`.
- * @throws InvalidError if computing tagged identity violates the bounded JSON contract.
+ * @throws InvalidError if the selector or arguments violate the bounded JSON contract.
  * @category Canonical bytes
  * @example
  * ```ts
@@ -249,18 +249,7 @@ function traversePath(root: Tagged, path: string[]): Tagged | undefined {
  * ```
  */
 export function selectorMatches(sel: Selector, castArguments: Tagged): boolean {
-  if (sel.kind === "all") return true;
-  const target = traversePath(castArguments, sel.path);
-  if (target === undefined) return false; // path required
-  const targetId = semanticIdentity(target);
-  if (sel.kind === "equals") {
-    return bytesEqual(semanticIdentity(sel.value), targetId);
-  }
-  // one_of
-  for (const v of sel.values) {
-    if (bytesEqual(semanticIdentity(v), targetId)) return true;
-  }
-  return false;
+  return matchesParsedSelector(sel, castArguments, false);
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
@@ -286,11 +275,15 @@ function validateListSelector(selector: ListSelector, bounds: Bounds, ranges: bo
   switch (selector.kind) {
     case "equals":
       jcsEncode(selector.value, bounds);
+      assert(floatZeroFree(selector.value), "selector list: float zero");
       return;
     case "one_of":
       assert(Array.isArray(selector.values) && selector.values.length > 0 &&
         selector.values.length <= resolve(bounds, "one_of_values"), "selector list: candidates");
-      for (const candidate of selector.values) jcsEncode(candidate, bounds);
+      for (const candidate of selector.values) {
+        jcsEncode(candidate, bounds);
+        assert(floatZeroFree(candidate), "selector list: float zero");
+      }
       return;
     case "lte":
     case "gte":
@@ -332,6 +325,13 @@ function listSelectorMatches(selector: ListSelector, args: Tagged): boolean {
   if (selector.kind === "one_of") return selector.values.some(candidate => sameValue(value, candidate));
   if ((value.t !== "int" && value.t !== "float") || selector.value.t !== value.t) return false;
   return selector.kind === "lte" ? value.v <= selector.value.v : value.v >= selector.value.v;
+}
+
+/** @internal */
+export function matchesParsedSelector(selector: ListSelector, args: Tagged, ranges: boolean): boolean {
+  validateListSelector(selector, MAXIMUM_BOUNDS, ranges);
+  jcsEncode(args, MAXIMUM_BOUNDS);
+  return listSelectorMatches(selector, args);
 }
 
 /** @internal */

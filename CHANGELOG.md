@@ -22,6 +22,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A request that matches one `one_of` value is accepted even when another listed value is deeply nested.
 - State the time unit for anchor times and key windows in the archives notebook.
 
 ### Changed

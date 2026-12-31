@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import {
-  base64urlEncode, boundsNew, checkRequest, holderAdmission, jsonDecode, publicKeyThumbprintRaw, strUtf8, utf8Str, v2, v3,
-  type ExpectedHolder, type ExpectedInvocation, type MaximaKey, type SigningInput,
+  base64urlEncode, boundsNew, checkRequest, holderAdmission, jsonDecode, publicKeyThumbprintRaw, semanticIdentity, strUtf8, utf8Str, v2, v3,
+  type ExpectedHolder, type ExpectedInvocation, type MaximaKey, type SelectorInput, type SigningInput, type Tagged,
 } from "../src/index.js";
+import * as v1 from "../src/v1.js";
+import { matchAll } from "../src/selector.js";
 
 const issuer = "urn:example:issuer";
 const audience = "urn:example:audience";
@@ -13,26 +15,38 @@ const targetUri = "https://files.example/invoke";
 const invocationId = "123e4567-e89b-42d3-a456-426614174001";
 const method = "POST";
 
-function signedRequest(granted = operation, argumentsJson = '{"count":2}') {
-  const issuerKey = generateKeyPairSync("ed25519"), holderKey = generateKeyPairSync("ed25519");
-  const rawIssuer = Buffer.from(issuerKey.publicKey.export({ format: "jwk" }).x!, "base64url");
-  const rawHolder = Buffer.from(holderKey.publicKey.export({ format: "jwk" }).x!, "base64url");
-  const thumbprint = publicKeyThumbprintRaw(rawHolder);
-  const grantInput = v2.grantSigningInput({
+function signedRequest(granted = operation, argumentsJson = '{"count":2}',
+  major: 1 | 2 | 3 = 2, selectors: SelectorInput[] = ["all"]) {
+  const facade = major === 1 ? v1 : major === 2 ? v2 : v3;
+  const issuerKey = major === 3 ? generateKeyPairSync("ec", { namedCurve: "P-256" }) : generateKeyPairSync("ed25519");
+  const holderKey = major === 3 ? generateKeyPairSync("ec", { namedCurve: "P-256" }) : generateKeyPairSync("ed25519");
+  function rawKey(key: typeof issuerKey.publicKey): Uint8Array {
+    const jwk = key.export({ format: "jwk" });
+    const x = Buffer.from(jwk.x!, "base64url");
+    return major === 3 ? Buffer.concat([Uint8Array.of(4), x, Buffer.from(jwk.y!, "base64url")]) : x;
+  }
+  const rawIssuer = rawKey(issuerKey.publicKey);
+  const rawHolder = rawKey(holderKey.publicKey);
+  const thumbprint = major === 3 ? v3.publicKeyThumbprintRaw(rawHolder) : publicKeyThumbprintRaw(rawHolder);
+  const grantInput = facade.grantSigningInput({
     keyId: "issuer-1", issuer, grantId: "grant-1", audiences: [audience], issuedAt: 10,
     notBefore: 10, expiresAt: 30, holderThumbprint: utf8Str(base64urlEncode(thumbprint)),
-    operations: [{ name: granted, selectors: ["all"] }],
+    operations: [{ name: granted, selectors }],
   });
   assert.ok(grantInput.ok);
   function compact(input: SigningInput, key: typeof issuerKey.privateKey): Uint8Array {
-    const signature = sign(null, Buffer.concat([input.protectedSegment, strUtf8("."), input.payloadSegment]), key);
-    const assembled = v2.assembleCompact(input, signature);
+    const message = Buffer.concat([input.protectedSegment, strUtf8("."), input.payloadSegment]);
+    const signature = major === 3
+      ? v3.normalizeLowS(sign("sha256", message, { key, dsaEncoding: "ieee-p1363" }))
+      : { ok: true as const, value: sign(null, message, key) };
+    assert.ok(signature.ok);
+    const assembled = facade.assembleCompact(input, signature.value);
     assert.ok(assembled.ok);
     return assembled.value;
   }
   const grant = compact(grantInput.value, issuerKey.privateKey);
   const castArguments = jsonDecode(strUtf8(argumentsJson));
-  const proofInput = v2.proofSigningInput({
+  const proofInput = facade.proofSigningInput({
     holderPublicKey: rawHolder, proofId: "proof-1", issuedAt: 12, method, targetUri,
     invocationId, operation, castArguments, grantCompact: grant,
   });
@@ -41,7 +55,7 @@ function signedRequest(granted = operation, argumentsJson = '{"count":2}') {
   const expected: ExpectedHolder = {
     trustedIssuer: { keyId: "issuer-1", publicKey: rawIssuer }, issuer, audience, method, targetUri,
     evaluationTime: 12, clockSkew: 0, proofMaxAge: 30, nonce: { kind: "not_required" },
-    bounds: boundsNew(),
+    bounds: boundsNew({ selectors: 64 }),
   };
   const invocation: ExpectedInvocation = { invocationId, operation, castArguments };
   return { grant, proof, expected, invocation, rawHolder, thumbprint };
@@ -112,3 +126,34 @@ test("holder preflight and signature verification refuse invalid contexts and ex
   mutated[signatureStart] = mutated[signatureStart] === 65 ? 66 : 65;
   assert.deepEqual(v2.verifyHolder(grant, mutated, expected), { ok: false });
 });
+
+function nestedCandidate(depth: number): Tagged {
+  let candidate: Tagged = { t: "int", v: 5 };
+  for (let i = 0; i < depth; i++) candidate = { t: "array", v: [candidate] };
+  return candidate;
+}
+
+for (const [major, facade, match] of [[1, v1, matchAll], [2, v2, v2.matchAll], [3, v3, v3.matchAll]] as const) {
+  test(`major ${major} compares a nested one_of candidate within the JSON value bound`, () => {
+    const nested = nestedCandidate(17);
+    const selector = { kind: "one_of" as const, path: ["count"], values: [nested, { t: "int", v: 3 } as const] };
+    assert.throws(() => semanticIdentity(nested), { name: "InvalidError" });
+    for (const [number, covered] of [["3", true], ["3.0", false], ["4", false]] as const) {
+      const { grant, proof, expected, invocation } = signedRequest(operation, `{"count":${number}}`, major, [selector]);
+      assert.equal(facade.selectorMatches(selector, invocation.castArguments), covered);
+      assert.equal(match([selector], invocation.castArguments).ok, covered);
+      const admission = facade.verifyHolder(grant, proof, expected);
+      assert.ok(admission.ok);
+      const classified = facade.classifyRequest(admission.value, invocation);
+      assert.equal(classified.ok, covered);
+      if (!covered) assert.ok("outside" in classified);
+      assert.deepEqual(facade.checkRequest(admission.value, invocation), facade.checkEnvelope(grant, proof, { ...expected, ...invocation }));
+    }
+    const { invocation } = signedRequest();
+    const overDepth = { ...selector, values: [nestedCandidate(33), ...selector.values] };
+    assert.throws(() => facade.selectorMatches(overDepth, invocation.castArguments), { name: "InvalidError" });
+    assert.deepEqual(match([selector, overDepth], invocation.castArguments), { ok: false });
+    const floatZero = { ...selector, values: [{ t: "float", v: 0 } as const] };
+    assert.deepEqual(match([selector, floatZero], invocation.castArguments), { ok: false });
+  });
+}
