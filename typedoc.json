@@ -64,6 +64,7 @@
     "docs/how-to/upgrading.md",
     "docs/how-to/verify-across-runtimes.md",
     "docs/how-to/verify-a-holder.md",
+    "docs/how-to/verify-a-signed-response.md",
     "docs/how-to/verify-package.md",
     "docs/how-to/verify-primitives.md",
     "docs/how-to/verify-requests.md",

@@ -111,12 +111,18 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       if (f.cases !== undefined && (!Number.isSafeInteger(f.cases) || records.length !== f.cases)) stop(`${f.path}: per-file case count mismatch`);
     }
     const total = index.total_cases ?? index.case_count ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
-      : path === catalogue["role-attestation"] ? index.attestation_cases : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
+      : path === catalogue["role-attestation"] ? index.attestation_cases
+      : path === catalogue["signed-response-http"] ? Number(index.response_cases) + Number(index.body_digest_cases)
+      : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
     if (!Number.isSafeInteger(total) || cases.length !== total) stop(`${path}: total case count mismatch`);
     const checkCount = (key: string, names: string[]) => { if (names.reduce((n, f) => n + (byFile.get(f) ?? 0), 0) !== index[key]) stop(`${path}: ${key} count mismatch`); };
     if (path === catalogue["local-loopback-http"]) { checkCount("uri_cases", ["profile.json"]); checkCount("proof_cases", ["proof-cases.json"]); }
     if (path === catalogue["role-attestation"]) checkCount("attestation_cases", ["attestation-cases.json"]);
     if (path === catalogue["content-assertion"]) { checkCount("assertion_cases", ["assertion-structure-cases.json", "assertion-verification-cases.json"]); checkCount("digest_cases", ["digest-cases.json"]); checkCount("successor_cases", ["successor-cases.json"]); }
+    if (path === catalogue["signed-response-http"]) {
+      checkCount("body_digest_cases", ["body-digest-cases.json"]);
+      checkCount("response_cases", ["response-structure-cases.json", "response-claim-cases.json", "response-verification-cases.json", "response-bound-cases.json"]);
+    }
     if (index.applicability !== undefined) {
       const matrix = index.applicability as Record<string, Record<string, unknown>>;
       if (jcs(Object.keys(matrix).sort()) !== jcs([...new Set(cases.map(c => c.data.surface))].sort())) stop(`${path}: applicability is not total over surfaces`);

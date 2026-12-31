@@ -13,6 +13,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Verify signed HTTP responses against an authenticated request, host context, status, and exact content.
 - Verify the holder before casting HTTP request arguments in any of the three contract majors.
 - Project declared host action arguments and bind the result to a request digest.
 - Check a full selector list with `matchAll` in each contract major.

@@ -177,3 +177,6 @@ export * as hostProjection from "./host_projection.js";
 /** Claims from holder admissions verified within the caller's current request flow. */
 export * as holderAdmission from "./holder_admission.js";
 export type { ExpectedHolder, ExpectedInvocation, HolderAdmission, RequestClassification } from "./holder_admission.js";
+
+/** Canonical signed HTTP responses verified against caller-pinned request and context digests. */
+export * as signedResponse from "./signed_response.js";
