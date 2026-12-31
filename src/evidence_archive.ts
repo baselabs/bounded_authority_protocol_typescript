@@ -15,7 +15,7 @@ import type { AnchoredExportFacts } from "./facts.js";
 import { jsonDecode, strUtf8, utf8Str } from "./json.js";
 import { publicKeyThumbprintRaw } from "./jwk.js";
 import { assertFactFields, redacted } from "./redact.js";
-import { arrayBound, compareBytes } from "./session_policy.js";
+import { arrayBound } from "./session_policy.js";
 import { verifyAnchoredExport, verifyKeyTransition, type ExpectedKeyTransition, type HistoricalPublicKey } from "./v1.js";
 import * as v2 from "./v2.js";
 import * as v3 from "./v3.js";

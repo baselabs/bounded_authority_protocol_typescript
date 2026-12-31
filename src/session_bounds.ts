@@ -422,8 +422,8 @@ export function sessionProofSigningInput(value: SessionProof, bounds: Bounds = M
     assert(decodeGrant(value.grantCompact, b).ok, "session: major-2 standard grant");
     const args = sessionArguments(value.intent, b);
     assert(args.ok, "session: proof arguments");
-    const { intent: _intent, ...proof } = value;
-    const input = proofSigningInput({ ...proof, method: "POST", operation, castArguments: args.value }, b);
+    const { holderPublicKey, grantCompact, proofId, invocationId, issuedAt, nonce, targetUri } = value;
+    const input = proofSigningInput({ holderPublicKey, grantCompact, proofId, invocationId, issuedAt, nonce, targetUri, method: "POST", operation, castArguments: args.value }, b);
     assert(input.ok, "session: proof signing input");
     return input.value;
   });

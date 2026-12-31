@@ -1,6 +1,6 @@
 /** Issuer-signed ceiling and cumulative spend for an exact grant and audience. @module budgetAssertion */
 import { base64urlEncode } from "./base64url.js";
-import { coerceBounds, MAXIMUM_BOUNDS, resolve, type Bounds } from "./bounds.js";
+import { coerceBounds, MAXIMUM_BOUNDS, type Bounds } from "./bounds.js";
 import { assembleSegments, type SigningInput } from "./compact.js";
 import { bytes, checkAssemblyBounds, digest, equal, exact, identifier, int, integer, kid, parseFraming, parseHeader, string } from "./content_assertion_stages.js";
 import { parseDelegatedGrant, parseRootGrant } from "./delegation_codec.js";

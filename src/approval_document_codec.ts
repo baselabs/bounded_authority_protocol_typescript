@@ -289,13 +289,13 @@ export function grantTerms(payload: Uint8Array, b: Bounds): GrantTerms {
   const major = number(fields.get("v"));
   requireApproval(major === 1 || major === 2 || major === 3);
   const decoded = major === 1 ? decodePayloadV1(value, b, "") : major === 2 ? v2.decodeGrantPayload(value, b, "") : v3.decodeGrantPayload(value, b, "");
-  const { keyId: _keyId, verification: _verification, ...claims } = decoded;
+  const { issuer, grantId, audiences, issuedAt, notBefore, expiresAt, holderThumbprint } = decoded;
   const parse = major === 1 ? parseV1Selector : major === 2 ? v2.parseSelector : v3.parseSelector;
   const operations = array(fields.get("operations")).map(entry => {
     const fields = members(entry);
     return { name: string(fields.get("name")), selectors: array(fields.get("selectors")).map(selector => parse(selector, b)) };
   });
-  return { version: major, ...claims, operations };
+  return { version: major, issuer, grantId, audiences, issuedAt, notBefore, expiresAt, holderThumbprint, operations };
 }
 
 function singleOperation(terms: GrantTerms): GrantOperation["selectors"] {
