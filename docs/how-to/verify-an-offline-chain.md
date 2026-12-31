@@ -46,7 +46,7 @@ function signedAnchor(anchor: ExpectedAnchor) {
   assert.ok(compact.ok);
   return compact.value;
 }
-const expected = { chain, startAnchor, endAnchor, transitions: [], objectVersion: "receipt-v1" };
+const expected = { chain, startAnchor, endAnchor, transitions: [], digest: zero, objectVersion: "receipt-v1" };
 const archive = encodeOfflineAnchoredExport({
   ...chain, rows, startAnchor: signedAnchor(startAnchor), endAnchor: signedAnchor(endAnchor), transitions: [],
 }, expected);
