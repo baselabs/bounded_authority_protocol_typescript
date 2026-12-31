@@ -24,4 +24,6 @@ import { core as detachedArtifact } from "./detached_artifact.js";
 
 import { core as toolCallArtifact } from "./tool_call_artifact.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact];
+import { core as holderAdmission } from "./holder_admission.js";
+
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission];

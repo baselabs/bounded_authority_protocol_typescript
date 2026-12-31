@@ -38,10 +38,21 @@ export function sourcePins(source: CorpusSource): Record<string, string> {
   return indexes;
 }
 
+// Invalid invocations expose only the seven admission accessors. Full facts are checked on
+// covered and outside results. The corpus is pinned by its index, without a Hex verdict entry.
+const admittedClaimFields = ["holder_thumbprint", "invocation_id", "operation", "grant_id", "issuer", "matched_audience"];
+function holderOutcome(value: unknown): unknown {
+  const expected = value as Record<string, unknown>;
+  if (expected.holder !== "valid" || expected.classified !== "invalid") return expected;
+  const facts = expected.facts as Record<string, unknown>;
+  return { ...expected, facts: Object.fromEntries(admittedClaimFields.map(name => [name, facts[name]])) };
+}
+
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
   if (Object.hasOwn(c, "expected")) {
-    jcs(c.expected); return c.expected;
+    const value = path === catalogue["holder-admission"] ? holderOutcome(c.expected) : c.expected;
+    jcs(value); return value;
   }
   let members: string[];
   if (path === catalogue["local-loopback-http"] && file === "profile.json") {
@@ -104,8 +115,15 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
         }
       }
       for (const c of records) {
-        const id = c.id;
-        if (typeof id !== "string" || id.length === 0 || ids.has(id)) return stop(`${path}: duplicate or invalid case id ${String(id)}`);
+        const bareId = c.id;
+        if (typeof bareId !== "string" || bareId.length === 0) return stop(`${path}: invalid case id`);
+        let id = bareId;
+        if (path === catalogue["holder-admission"]) {
+          if ((c.major !== 1 && c.major !== 2 && c.major !== 3) || (c.binding !== "http" && c.binding !== "artifact") ||
+            (c.binding === "artifact" && c.major !== 2)) stop(`${path}/${id}: invalid major or binding`);
+          id = `${c.major}/${c.binding}/${bareId}`;
+        }
+        if (ids.has(id)) return stop(`${path}: duplicate case id ${id}`);
         ids.add(id); cases.push({id, file: f.path, value: expectedOutcome(path, f.path, c), data: c});
       }
       byFile.set(f.path, records.length);

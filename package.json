@@ -103,6 +103,7 @@
     "conformance:string-or-uri": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_string_or_uri.ts",
     "conformance:producer-canonicality": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_producer_canonicality.ts",
     "conformance:selector-float-zero": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_selector_float_zero.ts",
+    "conformance:holder-admission": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_holder_admission.ts",
     "conformance:tool-call-artifact": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_tool_call_artifact.ts",
     "conformance:detached-artifact": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_detached_artifact.ts",
     "conformance:signed-response-http": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_signed_response.ts",

@@ -1459,6 +1459,7 @@ function invocationDigest(expected: ExpectedInvocation, bounds: Bounds): Uint8Ar
 }
 
 function authenticateHttp(grantCompact: Uint8Array, proofCompact: Uint8Array, expected: ExpectedHolder, b: Bounds) {
+  closedShape([expected.issuer, expected.audience, expected.method, expected.targetUri], ["str", "str", "str", "str"]);
   const t = expected.trustedIssuer;
   // A null/wrong-typed trustedIssuer (or any structured- input field) must fail closed as
   // InvalidError, not propagate a native TypeError from the deref below. Validate the context
@@ -1593,6 +1594,17 @@ export function verifyHolder(grantCompact: Uint8Array, proofCompact: Uint8Array,
     assert(nonce !== null && typeof nonce === "object" && Object.hasOwn(nonce, "kind") &&
       Reflect.ownKeys(nonce).length === (nonce.kind === "required" ? 2 : 1) &&
       (nonce.kind === "not_required" || Object.hasOwn(nonce, "value")), "check_envelope: nonce shape");
+    const kid = expected.trustedIssuer.keyId;
+    assert(typeof kid === "string" && kid.length > 0 && kid.length <= resolve(bounds, "kid_bytes") &&
+      !/[^A-Za-z0-9._~-]/.test(kid), "check_envelope: issuer key id");
+    requireStringOrUri({ t: "string", v: strUtf8(expected.issuer) }, "issuer", bounds);
+    requireStringOrUri({ t: "string", v: strUtf8(expected.audience) }, "audience", bounds);
+    requireMethod({ t: "string", v: strUtf8(expected.method) }, "method", bounds);
+    if (nonce.kind === "required") {
+      assert(typeof nonce.value === "string" && isWellFormed(nonce.value), "check_envelope: nonce string");
+      const length = strUtf8(nonce.value).length;
+      assert(length > 0 && length <= resolve(bounds, "nonce_bytes"), "check_envelope: nonce bytes");
+    }
     assert(Number.isSafeInteger(expected.evaluationTime), "check_envelope: evaluation time");
     return admitHttp(authenticateHttp(grantCompact, proofCompact, expected, bounds));
   });

@@ -76,3 +76,6 @@ inside the verifier's current request flow.
 
 If the cast arguments are already available, use `checkEnvelope`. For typed host actions,
 see [Project a host action](project-host-action.md).
+
+For artifacts without an HTTP target, use the staged calls in `detachedArtifact`. See
+[Verify a detached artifact](verify-a-detached-artifact.md).
