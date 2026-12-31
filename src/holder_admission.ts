@@ -47,4 +47,3 @@ export type RequestClassification = Result<EnvelopeFacts> | {
   /** Verified bindings with no selector diagnostics. */
   readonly outside: OutsideFacts;
 };
-

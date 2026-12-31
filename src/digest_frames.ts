@@ -15,4 +15,3 @@ export function framed(parts: readonly Uint8Array[], wrap = false): Uint8Array[]
   for (const part of parts) frames.push(uint64(part.length), part);
   return frames;
 }
-

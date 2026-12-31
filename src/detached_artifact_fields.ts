@@ -27,4 +27,3 @@ export function artifactHash(value: unknown): asserts value is Uint8Array {
   bytes(value, 32);
   assert(value.some(byte => byte !== 0), "detached artifact: zero digest");
 }
-
