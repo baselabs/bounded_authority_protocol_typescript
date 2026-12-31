@@ -183,3 +183,6 @@ export * as signedResponse from "./signed_response.js";
 
 /** Detached artifact proof verification and streaming artifact digests. */
 export * as detachedArtifact from "./detached_artifact.js";
+
+/** Canonical MCP tool-call artifact preparation. */
+export * as toolCallArtifact from "./tool_call_artifact.js";

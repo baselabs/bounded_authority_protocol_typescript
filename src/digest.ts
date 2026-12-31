@@ -64,6 +64,11 @@ export function digestWithPrefix(
   castArguments: Tagged,
   bounds: Bounds = MAXIMUM_BOUNDS,
 ): Uint8Array {
+  return sha256(prefix, canonicalRequestBytes(operation, castArguments, bounds));
+}
+
+/** @internal */
+export function canonicalRequestBytes(operation: string, castArguments: Tagged, bounds: Bounds): Uint8Array {
   // Re-validate caller-supplied bounds (Bounds is a structural interface; a caller can hand-craft
   // widening overrides that bypass boundsNew). Mirrors the reference's Bounds.coerce.
   const b = coerceBounds(bounds);
@@ -87,8 +92,7 @@ export function digestWithPrefix(
   // JCS over the projection, enforcing jcs_bytes bound.
   const jcs = jcsEncode(array, b);
   if (jcs.length > resolve(b, "jcs_bytes" as MaximaKey)) fail("request_digest: jcs_bytes bound");
-  const digest = sha256(prefix, jcs);
-  return digest; // raw 32 bytes
+  return jcs;
 }
 
 // Per-node-type bounds gate over the tagged algebra: a SCALAR is valid at level <= depth; a

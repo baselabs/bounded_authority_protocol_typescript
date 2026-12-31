@@ -77,7 +77,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     const index = json(source, `${dir}/index.json`);
     const candidate = Object.hasOwn(candidatePins, path);
     if (candidate && indexSha !== candidatePins[path]) stop(`${path}/index.json: frozen profile pin mismatch`);
-    const files = index.files as {path: string; cases?: number; sha256?: string; sha256_base64url?: string}[];
+    const files = index.files as {path: string; cases?: number; bytes?: number; sha256?: string; sha256_base64url?: string}[];
     if (!Array.isArray(files) || files.length === 0) stop(`${path}: no indexed files`);
     const declared = ["index.json", ...files.map(f => f.path)];
     if (declared.some(p => typeof p !== "string" || !safe(p)) || new Set(declared).size !== declared.length) stop(`${path}: duplicate or unsafe indexed path`);
@@ -85,6 +85,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     const cases: CertifiedCase[] = [], ids = new Set<string>(), byFile = new Map<string, number>();
     for (const f of files) {
       const bytes = source.read(`${dir}/${f.path}`), major = Object.hasOwn(f, "sha256_base64url");
+      if (f.bytes !== undefined && f.bytes !== bytes.length) stop(`${path}/${f.path}: recorded byte count mismatch`);
       if ((major ? hash64(bytes) : hashHex(bytes)) !== (major ? f.sha256_base64url : f.sha256)) stop(`${path}/${f.path}: recorded digest mismatch`);
       let records: Record<string, unknown>[] = [];
       if (f.path.endsWith(".json")) {
