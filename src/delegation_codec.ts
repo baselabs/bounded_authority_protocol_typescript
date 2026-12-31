@@ -16,17 +16,25 @@ const text = (value: string): Tagged => ({ t: "string", v: strUtf8(value) });
 
 /** The exact signed fields for a delegated major-2 grant. */
 export interface Grant extends Omit<GrantProducer, "keyId"> {
+  /** Exact grant compact signed by the previous issuer or holder. */
   readonly parentCompact: Uint8Array;
+  /** Raw public key of the parent holder signing a child. */
   readonly signerPublicKey: Uint8Array;
+  /** Remaining delegated depth on a link, or verified path depth in facts. */
   readonly depth: number;
+  /** Signed offline ceilings when the child has them. */
   readonly offline: Limits | null;
 }
 
 /** @internal */
 export interface ParsedDelegation extends ParsedV2Grant {
+  /** SHA-256 of the exact parent compact. */
   readonly parentDigest: Uint8Array;
+  /** Raw public key of the parent holder signing a child. */
   readonly signerPublicKey: Uint8Array;
+  /** Remaining delegated depth on a link, or verified path depth in facts. */
   readonly depth: number;
+  /** Signed offline ceilings and withdrawal age, when present. */
   readonly limits: Limits | null;
 }
 

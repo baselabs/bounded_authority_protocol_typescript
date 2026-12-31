@@ -26,48 +26,79 @@ const number = (value: number): Tagged => ({ t: "int", v: value });
 
 /** Exact producer fields for one issuer allotment. */
 export interface BudgetWindow {
+  /** Public key identifier in the protected header. */
   readonly attestorKeyId: string;
+  /** Signed unique artifact identifier. */
   readonly jti: string;
+  /** Exact issuer identity in the signed payload. */
   readonly iss: string;
+  /** Exact audience scoped by the signed object. */
   readonly aud: string;
+  /** Opaque budget lineage identifier. */
   readonly budget: string;
+  /** Time or budget unit named by the signed profile. */
   readonly unit: string;
+  /** Digest of the exact signed grant compact. */
   readonly grantDigest: Uint8Array;
+  /** Signed allotment in the specified unit. */
   readonly allot: number;
+  /** Signed sequence for the corresponding budget scope. */
   readonly seq: number;
+  /** Inclusive start of the signed window. */
   readonly windowStart: number;
+  /** Exclusive end of the signed window. */
   readonly windowEnd: number;
+  /** Signed issue time in Unix seconds. */
   readonly iat: number;
+  /** Inclusive start of assertion validity. */
   readonly nbf: number;
+  /** Exclusive assertion expiry. */
   readonly exp: number;
 }
 
 /** Structurally decoded claims with signature, window and trust unevaluated. */
 export interface DecodedBudgetWindow extends BudgetWindow {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** Completed stage of protocol verification. */
   readonly verification: "not_evaluated";
 }
 
 /** Independently expected meter, grant digest, sequence floor, freshness and time. */
 export interface ExpectedBudgetWindow {
+  /** Caller-selected historical attestor key. */
   readonly attestor: HistoricalPublicKey;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Opaque budget lineage identifier. */
   readonly budget: string;
+  /** Time or budget unit named by the signed profile. */
   readonly unit: string;
+  /** Digest of the exact signed grant compact. */
   readonly grantDigest: Uint8Array;
+  /** The host’s durable minimum sequence for this lineage. */
   readonly minSeq: number;
+  /** Maximum assertion age in seconds. */
   readonly maxAge: number;
+  /** Caller-supplied evaluation time. */
   readonly now: number;
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
 /** Verified exact budget-window bindings with trust unevaluated. */
 export interface BudgetWindowFacts extends BudgetWindow {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** RFC 7638 thumbprint of the attestor key. */
   readonly attestorKeyFingerprint: Uint8Array;
+  /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
   readonly digest: Uint8Array;
+  /** Completed stage of protocol verification. */
   readonly verification: "signature_and_window";
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
@@ -102,7 +133,16 @@ function parsed(compact: Uint8Array, b: Bounds) {
   return { value, segments };
 }
 
-/** Produces the exact signing segments for a budget window. */
+/**
+ * Produces exact issuer signing segments for a budget window.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.attestationSigningInput({} as budgetWindow.BudgetWindow), { ok: false });
+ * ```
+ */
 export function attestationSigningInput(window: BudgetWindow, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => {
     shape(window, producerFields);
@@ -122,7 +162,16 @@ export function attestationSigningInput(window: BudgetWindow, bounds: Bounds = M
   });
 }
 
-/** Assembles a budget-window compact and revalidates its exact canonical bytes. */
+/**
+ * Assembles a budget-window compact and revalidates its exact canonical bytes.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow, type SigningInput } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.assembleCompact({} as SigningInput, new Uint8Array()), { ok: false });
+ * ```
+ */
 export function assembleCompact(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     shape(input, ["kind", "protectedSegment", "payloadSegment"]);
@@ -138,13 +187,31 @@ export function assembleCompact(input: SigningInput, signature: Uint8Array, boun
   });
 }
 
-/** Decodes the closed attestation without verifying it. */
+/**
+ * Decodes the closed attestation with verification unevaluated.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.decodeAttestation(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeAttestation(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<DecodedBudgetWindow> {
   return trying(() => redactedInspection<DecodedBudgetWindow>({ ...parsed(compact, coerceBounds(bounds)).value,
     version: 1, verification: "not_evaluated" }, "BudgetWindow.V1.DecodedBudgetWindow"));
 }
 
-/** Checks an attestation's signature, key containment, exact meter, grant, floor, freshness and time. */
+/**
+ * Checks a budget-window attestation against its meter, grant, key window, freshness, floor and time.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.verifyAttestation(new Uint8Array(), {} as budgetWindow.ExpectedBudgetWindow), { ok: false });
+ * ```
+ */
 export function verifyAttestation(compact: Uint8Array, expected: ExpectedBudgetWindow): Result<BudgetWindowFacts> {
   return trying(() => {
     shape(expected, ["attestor", "issuer", "audience", "budget", "unit", "grantDigest", "minSeq", "maxAge", "now"], "bounds");
@@ -174,7 +241,16 @@ function validateFacts(facts: BudgetWindowFacts, b: Bounds): void {
   assert(facts.version === 1 && facts.verification === "signature_and_window" && facts.trust === "not_evaluated", "budget window: facts markers");
 }
 
-/** Returns the remaining allotment after an integer draw, or the value-free exceeded refusal. */
+/**
+ * Returns the remaining allotment after an integer draw, or the exceeded refusal.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.allotmentHeadroom({} as budgetWindow.BudgetWindowFacts, 1), { ok: false, error: "exceeded" });
+ * ```
+ */
 export function allotmentHeadroom(facts: BudgetWindowFacts, draw: number): Headroom {
   const result = trying(() => {
     validateFacts(facts, MAXIMUM_BOUNDS);
@@ -185,7 +261,18 @@ export function allotmentHeadroom(facts: BudgetWindowFacts, draw: number): Headr
   return result.ok ? result : { ok: false, error: "exceeded" };
 }
 
-/** Hashes the exact compact after bounded framing, independently of its grant profile. */
+/**
+ * Hashes the exact compact after bounded framing.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow, strUtf8 } from "@bounded-authority-protocol/verifier";
+ * const grant = budgetWindow.grantDigest(strUtf8("e30.e30.AA"));
+ * assert.ok(grant.ok);
+ * assert.equal(grant.value.length, 32);
+ * ```
+ */
 export function grantDigest(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     assert(compact instanceof Uint8Array, "budget window: grant compact bytes");
@@ -194,7 +281,16 @@ export function grantDigest(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS
   });
 }
 
-/** Hashes the exact structurally valid attestation, without checking its signature. */
+/**
+ * Hashes the exact structurally valid attestation with verification unevaluated.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetWindow.attestationDigest(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function attestationDigest(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     parsed(compact, coerceBounds(bounds));
@@ -202,7 +298,17 @@ export function attestationDigest(compact: Uint8Array, bounds: Bounds = MAXIMUM_
   });
 }
 
-/** Checks sequence, issuance and the allowed window partition for one budget lineage. */
+/**
+ * Checks sequence, issuance and the allowed window partition for one budget lineage.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * const missing = {} as budgetWindow.BudgetWindowFacts;
+ * assert.deepEqual(budgetWindow.verifySuccessor(missing, missing), { ok: false });
+ * ```
+ */
 export function verifySuccessor(previous: BudgetWindowFacts, next: BudgetWindowFacts, bounds: Bounds = MAXIMUM_BOUNDS): Result<void> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -215,7 +321,17 @@ export function verifySuccessor(previous: BudgetWindowFacts, next: BudgetWindowF
   });
 }
 
-/** Detects two verified facts for the same issuer, budget and sequence with distinct compact digests. */
+/**
+ * Detects two complete facts for the same issuer, budget and sequence with distinct compact digests.
+ * @category Budget windows
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetWindow } from "@bounded-authority-protocol/verifier";
+ * const missing = {} as budgetWindow.BudgetWindowFacts;
+ * assert.equal(budgetWindow.equivocation(missing, missing), false);
+ * ```
+ */
 export function equivocation(a: BudgetWindowFacts, b: BudgetWindowFacts): boolean {
   const result = trying(() => {
     validateFacts(a, MAXIMUM_BOUNDS);

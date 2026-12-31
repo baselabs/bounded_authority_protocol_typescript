@@ -9,7 +9,9 @@ This log records changes to `@bounded-authority-protocol/verifier` for developer
 releases. See the [upgrade guide](docs/how-to/upgrading.md) for migration steps. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.1.0] - 2026-12-31
+
+Adds the verification profiles and public corpus snapshot from Elixir `bounded_authority_protocol` 2.1.0.
 
 ### Added
 
@@ -33,6 +35,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Convert provider ES256 signatures to raw and low-S encodings with the major-3 helpers.
 - Check public-key thumbprints against the published fixture deny set.
 - Tighten limits for HTTP response bodies, detached artifacts and retained artifact locations.
+- Practice file, tool-call and query verification, offline delegation and budgets, and evidence archives in three new notebooks.
 
 ### Fixed
 

@@ -44,99 +44,170 @@ const DOCUMENT = "io.bounded-authority/approval-document";
 const ANSWER = "io.bounded-authority/approval-answer";
 const DOC_DOMAIN = "BAP-APPROVAL-DOCUMENT\0DOCUMENT\0";
 const CHALLENGE_DOMAIN = "BAP-APPROVAL-DOCUMENT\0CHALLENGE\0";
+/** Caller-pinned domain, environment, realm and application for an approval. */
 export interface Context {
+  /** Host isolation boundary for approval. */
   readonly domain: string;
+  /** Environment from the host’s approval context. */
   readonly environment: string;
+  /** Realm from the host’s approval context. */
   readonly realm: string;
+  /** Application name in the approval context. */
   readonly application: string;
 }
 
+/** Null-capable maximums for a standing approval grant. */
 export interface Cap {
+  /** Duration of a standing cap window in seconds. */
   readonly windowSeconds: number;
+  /** Maximum use count in the cap window, when present. */
   readonly maxCount: number | null;
+  /** Argument path for totals, paired with a maximum. */
   readonly sumPath: readonly string[] | null;
+  /** Maximum summed amount for the bound path, when present. */
   readonly maxSum: number | null;
+  /** Argument path for counting distinct values, paired with its maximum. */
   readonly distinctPath: readonly string[] | null;
+  /** Maximum number of distinct path values, when present. */
   readonly maxDistinct: number | null;
+  /** Whether host policy releases the cap on a final result. */
   readonly releaseOnFinalResult: boolean;
 }
 
+/** Canonical approval document with the exact proposed grant payload. */
 export interface Document {
+  /** Expected or encoded approval context. */
   readonly context: Context;
+  /** Person who requested the grant. */
   readonly requester: string;
+  /** Person who initiated the work, when recorded. */
   readonly initiator: string | null;
-  readonly basis: {readonly kind: "parent_grant"; readonly id: string} |
-    {readonly kind: "authority_profile"; readonly path: string};
+  /** Policy revision or parent grant that supplies the basis. */
+  readonly basis: {/** Explicit variant or profile identifier. */ readonly kind: "parent_grant"; readonly id: string} |
+    {/** Explicit variant or profile identifier. */ readonly kind: "authority_profile"; /** Filesystem root or schema path. */ readonly path: string};
+  /** Immutable approval policy revision. */
   readonly profileRevision: string;
+  /** Exact proposed grant payload, or the named grant reference in a record. */
   readonly grant: Uint8Array;
-  readonly effects: readonly ({readonly operation: string; readonly kind: "absent"} |
-    {readonly operation: string; readonly kind: "statement"; readonly digest: Uint8Array})[];
-  readonly form: {readonly kind: "one_operation"; readonly invocation: Uint8Array} |
-    {readonly kind: "standing"; readonly cap: Cap | null};
+  /** Effect declarations in the signed grant’s operation order. */
+  readonly effects: readonly ({/** Exact operation name. */ readonly operation: string; /** Explicit variant or profile identifier. */ readonly kind: "absent"} |
+    {/** Exact operation name. */ readonly operation: string; /** Explicit variant or profile identifier. */ readonly kind: "statement"; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ readonly digest: Uint8Array})[];
+  /** One-operation binding or standing cap. */
+  readonly form: {/** Explicit variant or profile identifier. */ readonly kind: "one_operation"; /** Exact invocation digest or recorded invocation reference. */ readonly invocation: Uint8Array} |
+    {/** Explicit variant or profile identifier. */ readonly kind: "standing"; /** Signed ceiling or the standing form’s cap rules. */ readonly cap: Cap | null};
+  /** Exclusive expiry in Unix seconds. */
   readonly expiresAt: number;
 }
 
+/** Standard grant payload claims and typed operation constraints. */
 export interface GrantTerms extends Omit<GrantDecoded, "keyId" | "verification"> {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1 | 2 | 3;
+  /** Typed operation names and their selector lists. */
   readonly operations: readonly GrantOperation[];
 }
 
+/** One operation and its typed selector conjunction. */
 export interface GrantOperation {
+  /** Exact configured identifier. */
   readonly name: string;
+  /** Conjunction of the operation’s signed selectors. */
   readonly selectors: readonly (SelectorV1 | v2.Selector | v3.Selector)[];
 }
 
+/** Independent document and slot bindings used as the WebAuthn challenge. */
 export interface Challenge {
+  /** Digest of the exact approval document. */
   readonly documentDigest: Uint8Array;
+  /** Caller’s approval case identifier. */
   readonly caseId: string;
+  /** Document revision in the approval case. */
   readonly revision: number;
+  /** Host-assigned slot for one approval answer. */
   readonly slot: string;
+  /** Independent role assigned to the response slot. */
   readonly role: string;
+  /** Choice authenticated by the challenge. */
   readonly action: "approve" | "refuse";
+  /** Expected single-use ceremony challenge. */
   readonly nonce: Uint8Array;
 }
 
+/** Original authenticator assertion delivered by the browser. */
 export interface Answer {
+  /** Expected single-use ceremony challenge. */
   readonly nonce: Uint8Array;
+  /** Exact enrolled WebAuthn credential ID. */
   readonly credentialId: Uint8Array;
+  /** Original authenticator assertion data. */
   readonly authenticatorData: Uint8Array;
+  /** Exact original client data JSON bytes. */
   readonly clientDataJson: Uint8Array;
+  /** Exact raw signature bytes supplied by the producer. */
   readonly signature: Uint8Array;
 }
 
-export type PublicKey = {readonly algorithm: "es256"; readonly point: Uint8Array} |
-  {readonly algorithm: "rs256"; readonly modulus: Uint8Array; readonly exponent: number};
+/** Trusted ES256 or RS256 passkey public material. */
+export type PublicKey = {/** Algorithm selected independently by the enrolled credential. */ readonly algorithm: "es256"; /** Uncompressed SEC1 P-256 public point. */ readonly point: Uint8Array} |
+  {/** Algorithm selected independently by the enrolled credential. */ readonly algorithm: "rs256"; /** Unsigned RSA modulus in big-endian bytes. */ readonly modulus: Uint8Array; /** RSA public exponent, required to equal 65537. */ readonly exponent: number};
 
+/** One trusted credential enrolled for a person. */
 export interface Credential {
+  /** Exact enrolled WebAuthn credential ID. */
   readonly credentialId: Uint8Array;
+  /** Approved person identity from host context. */
   readonly person: string;
+  /** Public verification key only. */
   readonly publicKey: PublicKey;
+  /** Inclusive key-window start. */
   readonly validFrom: number;
+  /** Exclusive key-window end, or null when unbounded. */
   readonly validBefore: number | null;
 }
 
+/** Independent trusted identity, ceremony, context and time for a passkey answer. */
 export interface ExpectedAnswer extends Omit<Challenge, "documentDigest"> {
+  /** Expected or encoded approval context. */
   readonly context: Context;
+  /** Approved person identity from host context. */
   readonly person: string;
+  /** Caller-expected WebAuthn relying-party ID. */
   readonly rpId: string;
+  /** Caller-expected exact WebAuthn origin. */
   readonly origin: string;
+  /** Host-selected verification instant or assertion time mode. */
   readonly time: number;
+  /** Caller-selected separation rule for an approval. */
   readonly separation: "required" | "not_required";
+  /** Explicitly trusted passkey credential. */
   readonly credential: Credential;
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
+/** Redacted facts binding an authenticated approve or refuse answer. */
 export interface AnswerFacts extends Challenge {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** Expected or encoded approval context. */
   readonly context: Context;
+  /** Approved person identity from host context. */
   readonly person: string;
+  /** Exact enrolled WebAuthn credential ID. */
   readonly credentialId: Uint8Array;
+  /** Caller-expected WebAuthn relying-party ID. */
   readonly rpId: string;
+  /** Caller-expected exact WebAuthn origin. */
   readonly origin: string;
+  /** Authenticator sign counter, returned without judgment. */
   readonly signCount: number;
+  /** Signed authenticator backup eligibility flag. */
   readonly backupEligible: boolean;
+  /** Signed authenticator backup state. */
   readonly backedUp: boolean;
+  /** Identifier of the grant bound by the verification. */
   readonly grantId: string;
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
@@ -245,6 +316,16 @@ function covered(object: ReadonlyMap<string, Tagged>, equals: readonly (readonly
   return true;
 }
 
+/**
+ * Checks a complete one-operation binding and derives its request digest.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.invocationDigest(new Uint8Array(), "read", { t: "object", v: new Map() }), { ok: false });
+ * ```
+ */
 export function invocationDigest(payload: Uint8Array, operation: string, args: Tagged, limits?: Bounds): Result<Uint8Array> {
   return trying(() => {
     const b = protocolBounds(limits);
@@ -263,6 +344,16 @@ export function invocationDigest(payload: Uint8Array, operation: string, args: T
   });
 }
 
+/**
+ * Produces the exact proposed grant payload for the selected contract major.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument, v2 } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.grantPayload(2, {} as v2.GrantProducer), { ok: false });
+ * ```
+ */
 export function grantPayload(...input:
   [version: 1, producer: GrantProducer, limits?: Bounds] |
   [version: 2, producer: v2.GrantProducer, limits?: Bounds] |
@@ -358,10 +449,30 @@ export function checkedDocument(raw: Uint8Array, b: Bounds): {document: Document
   }, terms};
 }
 
+/**
+ * Decodes a canonical approval document.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.decode(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decode(raw: Uint8Array, limits?: Bounds): Result<Document> {
   return trying(() => redactedInspection(checkedDocument(raw, protocolBounds(limits)).document, "ApprovalDocument.Document"));
 }
 
+/**
+ * Reads the standard grant claims and typed operation selectors from an approval document.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.decodeGrant(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeGrant(raw: Uint8Array, limits?: Bounds): Result<GrantTerms> {
   return trying(() => redactedInspection(checkedDocument(raw, protocolBounds(limits)).terms, "ApprovalDocument.GrantTerms"));
 }
@@ -370,6 +481,16 @@ export function documentDigest(raw: Uint8Array): Uint8Array {
   return domainHash(DOC_DOMAIN, raw);
 }
 
+/**
+ * Hashes the exact canonical approval document in its own digest domain.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.digest(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function digest(raw: Uint8Array, limits?: Bounds): Result<Uint8Array> {
   return trying(() => {
     checkedDocument(raw, protocolBounds(limits));
@@ -398,6 +519,16 @@ function contextTag(context: Context): Tagged {
     application: str(context.application)});
 }
 
+/**
+ * Encodes one complete approval document in canonical bytes.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.encode({} as approvalDocument.Document), { ok: false });
+ * ```
+ */
 export function encode(document: Document, limits?: Bounds): Result<Uint8Array> {
   return trying(() => {
     const b = protocolBounds(limits);
@@ -436,6 +567,16 @@ export function encode(document: Document, limits?: Bounds): Result<Uint8Array> 
   });
 }
 
+/**
+ * Builds an issuer header for the document’s unchanged grant payload.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.grantSigningInput(new Uint8Array(), "issuer-key"), { ok: false });
+ * ```
+ */
 export function grantSigningInput(raw: Uint8Array, kid: string, limits?: Bounds): Result<SigningInput> {
   return trying(() => {
     const b = protocolBounds(limits);
@@ -466,6 +607,18 @@ function challengeBytes(value: Challenge, b: Bounds): Uint8Array {
   return domainHash(CHALLENGE_DOMAIN, raw);
 }
 
+/**
+ * Builds the exact WebAuthn challenge for one approval ceremony.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * const value = approvalDocument.challenge({ documentDigest: new Uint8Array(32).fill(1), caseId: "case", revision: 1, slot: "slot", role: "reviewer", action: "approve", nonce: new Uint8Array(32).fill(2) });
+ * assert.ok(value.ok);
+ * assert.equal(value.value.length, 32);
+ * ```
+ */
 export function challenge(value: Challenge, limits?: Bounds): Result<Uint8Array> {
   return trying(() => challengeBytes(value, protocolBounds(limits)));
 }
@@ -479,10 +632,30 @@ function checkedAnswer(raw: Uint8Array, b: Bounds): Answer {
     clientDataJson: readBytes(f.get("client_data_json"), 1, 6144), signature: readBytes(f.get("signature"), 1, 512)};
 }
 
+/**
+ * Decodes the raw client JSON, assertion bytes, signature and challenge nonce.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.decodeAnswer(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeAnswer(raw: Uint8Array, limits?: Bounds): Result<Answer> {
   return trying(() => redactedInspection(checkedAnswer(raw, protocolBounds(limits)), "ApprovalDocument.Answer"));
 }
 
+/**
+ * Encodes the original authenticator evidence for a passkey answer.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.encodeAnswer({} as approvalDocument.Answer), { ok: false });
+ * ```
+ */
 export function encodeAnswer(answer: Answer, limits?: Bounds): Result<Uint8Array> {
   return trying(() => {
     const b = protocolBounds(limits);
@@ -518,6 +691,16 @@ function verifySignature(key: PublicKey, message: Uint8Array, signature: Uint8Ar
   return compareBytes(signature, modulus) < 0 && rs256Verify(modulus, message, signature);
 }
 
+/**
+ * Verifies an approve or refuse answer against an explicitly trusted passkey and ceremony context.
+ * @category Approval documents
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { approvalDocument } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(approvalDocument.verifyAnswer(new Uint8Array(), new Uint8Array(), {} as approvalDocument.ExpectedAnswer), { ok: false });
+ * ```
+ */
 export function verifyAnswer(raw: Uint8Array, answer: Uint8Array, expected: ExpectedAnswer): Result<AnswerFacts> {
   return trying(() => {
     shape(expected, ["context", "caseId", "revision", "slot", "role", "action", "person", "nonce", "rpId", "origin", "time",

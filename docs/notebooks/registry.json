@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "package": "@bounded-authority-protocol/verifier",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "packages": {
-    "@bounded-authority-protocol/verifier": "3.0.1"
+    "@bounded-authority-protocol/verifier": "3.1.0"
   },
   "notebooks": [
     {
@@ -33,6 +33,18 @@
     {
       "file": "content-assertions.ipynb",
       "title": "Content assertions and successors"
+    },
+    {
+      "file": "files-tools-and-queries.ipynb",
+      "title": "Files, tool calls and query artifacts"
+    },
+    {
+      "file": "offline-delegation-and-budgets.ipynb",
+      "title": "Offline grants, delegation and budgets"
+    },
+    {
+      "file": "evidence-archives.ipynb",
+      "title": "Signed evidence archives"
     }
   ]
 }

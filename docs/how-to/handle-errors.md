@@ -9,7 +9,7 @@ Use this guide to handle closed verification results and diagnostic exceptions i
 
 ## One closed result
 
-Every verification, decode and producer function returns a `Result<T>`:
+Verification, decoding and producer functions normally return a `Result<T>`:
 
 ```text
 { ok: true, value: T }  |  { ok: false }
@@ -19,6 +19,10 @@ The failure carries no reason, no partial data and no error code, and that is de
 closed result avoids exposing check-specific diagnostics or partially verified data. This does
 not promise constant-time behavior or eliminate side channels; the host owns its response policy. Treat `{ ok: false }` as "refuse the request" and
 move on. Check `ok` before reading `value`; TypeScript narrows the type for you.
+
+`classifyRequest` also reports an authenticated request outside the grant. The two budget headroom
+helpers use the single refusal `{ ok: false, error: "exceeded" }`. Predicates such as `withinBounds`
+and `equivocation` return booleans.
 
 ```ts
 import assert from "node:assert/strict";

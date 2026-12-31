@@ -26,13 +26,21 @@ the trusted keys verifies the original artifacts before it makes an authorizatio
 
 ## Protocol coverage
 
-This package verifies contract-majors 1, 2 and 3, the local-loopback profile, role attestations,
-holder custody attestations, content assertions and action approvals. It also supports
-[host action projection](../how-to/project-host-action.md).
+Verifier 3.1.0 implements the public verification profiles in Elixir `bounded_authority_protocol`
+2.1.0. Choose the wire major and profile explicitly. The contract-major 1 entry points are at
+package root, and majors 2 and 3 are under `v2` and `v3`.
 
-Use the Elixir library for signed files and tool calls, delegation, offline grants, budgets,
-agent sessions and evidence archives. The [protocol changelog](https://github.com/baselabs/bounded_authority_protocol/blob/main/CHANGELOG.md)
-lists each one with its guide.
+| Task | Profiles and entry points |
+|---|---|
+| Verify requests | Major 1 through 3 grants, standard HTTP proofs, staged holder admission, and the major-1 local-loopback profile |
+| Bind supplied bytes | `detachedArtifact`, `toolCallArtifact`, `queryProjection`, `signedResponse`, and `hostProjection` |
+| Attest keys and content | `roleAttestation`, `holderCustodyAttestation`, `contentAssertion`, and `contentAssertionEs256` |
+| Verify approvals and session intent | `actionApproval`, `approvalDocument`, `permissionAnswer`, `effectStatement`, and `sessionBounds` |
+| Bound offline and delegated use | `offlineGrant`, `delegation`, `budgetAssertion`, and `budgetWindow` |
+| Verify retained evidence | Consumption chains and anchored exports by major, major-1 offline chains, signed consumption records, and `evidenceArchive` |
+
+The 33 indexed corpora come from the published Elixir 2.1.0 package. The Elixir package also
+ships a WebAssembly verifier. Choose a profile entry point from the [cheatsheet](cheatsheet.md).
 
 ## Cryptography backends
 

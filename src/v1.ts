@@ -1459,7 +1459,17 @@ export function encodeConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds)
   return encodeEntry(entry, false, bounds);
 }
 
-/** Encodes a major-1 consumption row with the canonical signed offline marker. @category Chains and archives */
+/**
+ * Encodes a major-1 consumption row with the canonical signed offline marker.
+ * @category Chains and archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { encodeOfflineConsumptionEntry } from "@bounded-authority-protocol/verifier";
+ * const root = encodeOfflineConsumptionEntry({ chainId: "ledger", sequence: 1, previousHash: new Uint8Array(32), commitment: new Uint8Array(32) });
+ * assert.ok(root.ok);
+ * ```
+ */
 export function encodeOfflineConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds): Result<EncodedConsumptionEntry> {
   return encodeEntry(entry, true, bounds);
 }
@@ -1502,7 +1512,9 @@ function canonicalRowBytesFromId(chainIdBytes: Uint8Array, sequence: number, pre
 
 /** Verified facts and number of marked rows in a major-1 offline range or archive. @category Chains and archives */
 export interface OfflineChainResult<T> {
+  /** Checked range or anchored archive bindings. */
   readonly facts: T;
+  /** Count of rows authenticated with the offline marker. */
   readonly offlineCount: number;
 }
 
@@ -1553,7 +1565,16 @@ export function checkChain(chain: ChainInput, expected: ExpectedChain): Result<C
   return checked.ok ? { ok: true, value: checked.value.facts } : checked;
 }
 
-/** Checks a contiguous major-1 range that can contain both marked and unmarked rows. @category Chains and archives */
+/**
+ * Checks a contiguous major-1 range that can contain both marked and unmarked rows.
+ * @category Chains and archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { checkOfflineChain, type ChainInput, type ExpectedChain } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(checkOfflineChain({} as ChainInput, {} as ExpectedChain), { ok: false });
+ * ```
+ */
 export function checkOfflineChain(chain: ChainInput, expected: ExpectedChain): Result<OfflineChainResult<ChainFacts>> {
   return checkChainRows(chain, expected, true);
 }
@@ -2507,7 +2528,16 @@ export function encodeAnchoredExport(input: AnchoredExportInput, expected: Expec
   return encodeExport(input, expected, false);
 }
 
-/** Frames a major-1 anchored export whose rows may include offline markers. @category Chains and archives */
+/**
+ * Frames a major-1 anchored export whose rows may include offline markers.
+ * @category Chains and archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { encodeOfflineAnchoredExport, type AnchoredExportInput, type ExpectedExport } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(encodeOfflineAnchoredExport({} as AnchoredExportInput, {} as ExpectedExport), { ok: false });
+ * ```
+ */
 export function encodeOfflineAnchoredExport(input: AnchoredExportInput, expected: ExpectedExport): Result<EncodedAnchoredExport> {
   return encodeExport(input, expected, true);
 }
@@ -3040,7 +3070,16 @@ export function verifyAnchoredExport(archived: ArchivedObject, keyChain: Histori
   return verified.ok ? { ok: true, value: verified.value.facts } : verified;
 }
 
-/** Verifies an offline archive against independently supplied boundaries and historical keys. @category Chains and archives */
+/**
+ * Verifies an offline archive against independently supplied boundaries and historical keys.
+ * @category Chains and archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { verifyOfflineAnchoredExport, type ExpectedExport } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(verifyOfflineAnchoredExport({ chunks: [], version: "v1" }, { keys: [] }, {} as ExpectedExport), { ok: false });
+ * ```
+ */
 export function verifyOfflineAnchoredExport(archived: ArchivedObject, keyChain: HistoricalKeyChain, expected: ExpectedExport): Result<OfflineChainResult<AnchoredExportFacts>> {
   return verifyExport(archived, keyChain, expected, true);
 }
@@ -3212,7 +3251,16 @@ function verifyExport(archived: ArchivedObject, keyChain: HistoricalKeyChain, ex
   });
 }
 
-/** Derives archive boundaries from its header and signatures, then verifies them under the supplied historical keys. @category Chains and archives */
+/**
+ * Derives archive boundaries from its header and signatures, then verifies them under historical keys.
+ * @category Chains and archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { countOfflineEntries } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(countOfflineEntries({ chunks: [], version: "v1" }, { keys: [] }), { ok: false });
+ * ```
+ */
 export function countOfflineEntries(archived: ArchivedObject, keyChain: HistoricalKeyChain, bounds?: Bounds): Result<OfflineChainResult<AnchoredExportFacts>> {
   const derived = trying(() => {
     closedShape([archived, keyChain, bounds], [{ fields: { chunks: { seq: "bytes" }, version: "str" } }, { fields: { keys: { seq: SHAPE_HIST_KEY } } }, SHAPE_BOUNDS_OPT]);

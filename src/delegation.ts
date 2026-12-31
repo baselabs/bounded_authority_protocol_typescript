@@ -8,6 +8,7 @@ import { parseDelegatedGrant, parseRootGrant, prepareDelegatedGrant, type Grant 
 import { shape } from "./detached_artifact_fields.js";
 import { sha256, verifyStrict } from "./ed25519.js";
 import { assert, trying, type Result } from "./error.js";
+import type { EnvelopeFacts as RequestFacts } from "./facts.js";
 import { jsonDecode, strUtf8, utf8Str, type Tagged } from "./json.js";
 import { publicKeyThumbprintRaw } from "./jwk.js";
 import type { DecodedOperation, OfflineGrantClaims, PathEntry } from "./offline_grant.js";
@@ -16,7 +17,7 @@ import { redacted, redactedInspection } from "./redact.js";
 import { issuedInWindow, validateRootKeys } from "./root_keys.js";
 import { sameValue } from "./selector.js";
 import type { HistoricalPublicKey } from "./v1.js";
-import { checkHttpEnvelope, verifyParsedGrant, type EnvelopeFacts as RequestFacts, type ExpectedRequest, type ParsedV2Grant } from "./v2.js";
+import { checkHttpEnvelope, verifyParsedGrant, type ExpectedRequest, type ParsedV2Grant } from "./v2.js";
 
 export type { Grant } from "./delegation_codec.js";
 const format = "io.bounded-authority/withdrawal-list";
@@ -24,29 +25,45 @@ const token = (bytes: Uint8Array) => utf8Str(base64urlEncode(bytes));
 
 /** Structurally decoded link with verification unevaluated. */
 export interface DecodedGrant {
+  /** Exact proposed grant payload, or the named grant reference in a record. */
   readonly grant: OfflineGrantClaims;
+  /** SHA-256 of the exact parent compact. */
   readonly parentDigest: Uint8Array;
+  /** Raw public key of the parent holder signing a child. */
   readonly signerPublicKey: Uint8Array;
+  /** Remaining delegated depth on a link, or verified path depth in facts. */
   readonly depth: number;
+  /** Signed offline ceilings and withdrawal age, when present. */
   readonly limits: Limits | null;
 }
 
 /** Root-to-leaf presented bytes and the issuer's signed withdrawal evidence. */
 export interface Chain {
+  /** Exact root-to-leaf grant compacts in order. */
   readonly grants: readonly Uint8Array[];
+  /** Exact root-signed content assertion over the withdrawal bytes. */
   readonly withdrawalAssertion: Uint8Array;
+  /** Root digest followed by the exact ordered withdrawn digests. */
   readonly withdrawalContent: Uint8Array;
 }
 
 /** Independent trust, freshness and time context for a delegation chain. */
 export interface Expected {
+  /** Already-trusted historical issuer keys. */
   readonly rootKeys: readonly HistoricalPublicKey[];
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Maximum number of allowed delegation links. */
   readonly maxDepth: number;
+  /** Maximum age of the signed withdrawal evidence in seconds. */
   readonly maxWithdrawalAge: number;
+  /** Caller-supplied Unix time in seconds. */
   readonly evaluationTime: number;
+  /** Explicit permitted time skew in seconds. */
   readonly clockSkew: number;
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
@@ -55,33 +72,66 @@ export type ExpectedLeaf = Pick<ExpectedRequest, "method" | "targetUri" | "invoc
 
 /** Redacted, non-authorizing bindings after chain and withdrawal verification. */
 export interface ChainFacts {
+  /** Wire revision or exact opaque object version. */
   readonly version: 2;
+  /** SHA-256 of the exact issuer grant compact. */
   readonly rootDigest: Uint8Array;
+  /** SHA-256 of the exact delegated leaf compact. */
   readonly leafDigest: Uint8Array;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Raw thumbprint of the authenticated issuer root key. */
   readonly rootKeyFingerprint: Uint8Array;
+  /** Raw thumbprint of the holder key in the verified grant. */
   readonly holderThumbprint: Uint8Array;
+  /** Audience matched against independent context. */
   readonly matchedAudience: string;
+  /** Remaining delegated depth on a link, or verified path depth in facts. */
   readonly depth: number;
+  /** Content digest of the authenticated withdrawal list. */
   readonly withdrawalDigest: Uint8Array;
+  /** Signed issue time of the withdrawal assertion. */
   readonly withdrawalIssuedAt: number;
+  /** Exclusive offline window end, or null for an online leaf. */
   readonly offlineWindowEnd: number | null;
+  /** Root-to-leaf offline counter scopes, or null for an online leaf. */
   readonly offlinePath: readonly PathEntry[] | null;
+  /** Host authorization remains unevaluated. */
   readonly authorization: "not_evaluated";
 }
 
 /** Redacted delegation and request bindings. */
 export interface EnvelopeFacts {
+  /** Consumption or signing-key chain identifier or verified chain facts. */
   readonly chain: ChainFacts;
+  /** Authenticated request bindings with authorization unevaluated. */
   readonly envelope: RequestFacts;
 }
 
-/** Prepares exact canonical holder signing segments for a delegated grant. */
+/**
+ * Prepares exact canonical holder signing segments for a delegated grant.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(delegation.grantSigningInput({} as delegation.Grant), { ok: false });
+ * ```
+ */
 export function grantSigningInput(grant: Grant, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => prepareDelegatedGrant(grant, coerceBounds(bounds)));
 }
 
-/** Assembles only delegated grants, from a caller-supplied Ed25519 signature. */
+/**
+ * Assembles a delegated grant with a caller-supplied Ed25519 signature.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation, type SigningInput } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(delegation.assembleCompact({} as SigningInput, new Uint8Array()), { ok: false });
+ * ```
+ */
 export function assembleCompact(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     shape(input, ["kind", "protectedSegment", "payloadSegment"]);
@@ -96,7 +146,16 @@ export function assembleCompact(input: SigningInput, signature: Uint8Array, boun
   });
 }
 
-/** Decodes untrusted delegated-grant claims for diagnostics. */
+/**
+ * Decodes untrusted delegated-grant claims for diagnostics.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(delegation.decodeGrant(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeGrant(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<DecodedGrant> {
   return trying(() => {
     const { decoded, operations, parentDigest, signerPublicKey, depth, limits } = parseDelegatedGrant(compact, coerceBounds(bounds));
@@ -112,7 +171,18 @@ function ascending(a: Uint8Array, b: Uint8Array): boolean {
   return false;
 }
 
-/** Encodes the root digest followed by strictly ascending distinct withdrawn compact digests. */
+/**
+ * Encodes the root digest followed by strictly ascending distinct withdrawn digests.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation } from "@bounded-authority-protocol/verifier";
+ * const list = delegation.withdrawalContent(new Uint8Array(32).fill(1), []);
+ * assert.ok(list.ok);
+ * assert.equal(list.value.length, 32);
+ * ```
+ */
 export function withdrawalContent(root: Uint8Array, withdrawn: readonly Uint8Array[], bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -244,12 +314,30 @@ function verifyChain(chain: Chain, expected: Expected) {
   return { facts, leaf, bounds: b };
 }
 
-/** Authenticates the whole chain and its fresh signed withdrawal list. */
+/**
+ * Authenticates the whole chain and its fresh signed withdrawal list.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(delegation.checkChain({ grants: [], withdrawalAssertion: new Uint8Array(), withdrawalContent: new Uint8Array() }, {} as delegation.Expected), { ok: false });
+ * ```
+ */
 export function checkChain(chain: Chain, expected: Expected): Result<ChainFacts> {
   return trying(() => verifyChain(chain, expected).facts);
 }
 
-/** Verifies the whole chain and a standard major-2 holder proof over its exact leaf. */
+/**
+ * Verifies the whole chain and a standard major-2 holder proof over its exact leaf.
+ * @category Delegation
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { delegation } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(delegation.checkEnvelope({} as delegation.Chain, new Uint8Array(), {} as delegation.Expected, {} as delegation.ExpectedLeaf), { ok: false });
+ * ```
+ */
 export function checkEnvelope(chain: Chain, proof: Uint8Array, expected: Expected, context: ExpectedLeaf): Result<EnvelopeFacts> {
   return trying(() => {
     shape(context, ["method", "targetUri", "invocationId", "operation", "castArguments", "proofMaxAge", "nonce"]);

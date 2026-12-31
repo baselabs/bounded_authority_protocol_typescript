@@ -26,3 +26,13 @@ This glossary defines the wire and verification terms used by the guides and API
 | Content assertion | signed exact-content/profile digest and lineage claims |
 | Successor | one consecutive lineage step between independently verified assertion facts |
 | Replay store | host-owned durable, atomic reservation of issuer/grant/invocation through grant validity |
+| Holder admission | authenticated grant and holder binding carried until the host checks the typed request |
+| Detached artifact | exact file, tool-call, or query bytes bound by a holder proof digest and format |
+| Delegation link | holder-signed child grant that narrows one exact parent grant |
+| Withdrawal list | fresh issuer-authenticated list of withdrawn grant digests |
+| Offline path | ordered signed counter scopes from the root grant through the offline leaf |
+| Budget assertion | issuer-signed ceiling and spent total for one grant and audience |
+| Budget window | signed allotment for one durable draw state, lineage and time window |
+| Approval document | exact proposed grant payload and associated effect declarations bound to a passkey challenge |
+| Evidence generation | content assertion and inventory committing to exact record pages and parts |
+| Checkpoint | last accepted generation facts retained by the recipient for continuity |

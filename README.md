@@ -10,6 +10,8 @@ The Bounded Authority Protocol (BAP) TypeScript verifier helps developers check 
 can prove about one call. The receiving service checks a signed grant and a holder's signed
 request against its own trusted keys, time, and request context. The same package verifies
 consumption chains, archives, and attestations without accessing a network, clock, or private key.
+It also supports signed files and tool calls, delegated and offline grants, passkey approvals, and
+evidence inventories.
 
 ## Why use the verifier with the agents you already run
 
@@ -112,7 +114,7 @@ assert.deepEqual(late, { ok: false });
 - Reference. [TypeScript API](https://baselabs.github.io/bounded_authority_protocol_typescript/api/)
   and [usage rules](usage-rules.md).
 
-See [Compatibility](docs/topics/compatibility.md) for supported runtimes and dependency requirements.
+See [Compatibility](docs/topics/compatibility.md) for protocol coverage, supported runtimes and dependency requirements.
 
 ## License
 

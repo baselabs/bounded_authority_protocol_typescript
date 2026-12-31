@@ -27,62 +27,89 @@ const witnessDomain = strUtf8("BA-WITNESS\0");
 const generationFields = ["version", "inventory", "assertion", "time", "historyFrom", "runState", "lastCapturedAtUs", "trust"];
 
 /** Verify at a trusted time or at the assertion's signed not-before time. */
-export type Time = "asserted" | { readonly kind: "at"; readonly now: number };
+export type Time = "asserted" | { /** Explicit variant or profile identifier. */ readonly kind: "at"; /** Caller-supplied evaluation time. */ readonly now: number };
 /** Current state of the last capture run observed in the lineage. */
-export type RunState = { readonly kind: "open" | "closed"; readonly run: string } | { readonly kind: "unknown" };
+export type RunState = { /** Explicit variant or profile identifier. */ readonly kind: "open" | "closed"; /** Opaque capture-run identifier. */ readonly run: string } | { /** Explicit variant or profile identifier. */ readonly kind: "unknown" };
 
 /** Caller-selected trust and lineage context for one inventory assertion. */
 export interface ExpectedGeneration {
+  /** Caller-selected historical inventory signer. */
   readonly signer: HistoricalPublicKey;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Opaque owner identity of the evidence stream. */
   readonly subject: string;
+  /** Opaque capture-schedule identifier. */
   readonly schedule: string;
+  /** Host-selected verification instant or assertion time mode. */
   readonly time: Time;
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
 /** Verified inventory and retained capture state. */
 export interface GenerationFacts {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** Canonical inventory bound by the verified assertion. */
   readonly inventory: Inventory;
+  /** Verified content assertion for the inventory. */
   readonly assertion: contentAssertion.ContentAssertionFacts;
+  /** Host-selected verification instant or assertion time mode. */
   readonly time: "asserted" | "at";
+  /** Generation number of the first retained checkpoint. */
   readonly historyFrom: number;
+  /** Last capture-run state carried across amendments. */
   readonly runState: RunState;
+  /** Latest retained capture time in microseconds. */
   readonly lastCapturedAtUs: number;
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
 /** Exact bytes commitment and total length of a held part. */
 export interface Measurement {
+  /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
   readonly digest: Uint8Array;
+  /** Length of the exact part bytes. */
   readonly length: number;
 }
 
 /** A measured part addressed by its archive reference. */
 export interface HeldPart extends Measurement {
+  /** Unique subject-scoped reference. */
   readonly ref: string;
 }
 
 /** An exact record page addressed by its archive reference. */
 export interface HeldPage {
+  /** Unique subject-scoped reference. */
   readonly ref: string;
+  /** Exact retained record-page bytes. */
   readonly bytes: Uint8Array;
 }
 
 /** A caller-pinned chain key with independent validity limits and time unit. */
 export interface ChainPin {
+  /** Pinned historical public key. */
   readonly key: HistoricalPublicKey;
+  /** Explicit anchored-export wire major. */
   readonly major: Major;
+  /** Time or budget unit named by the signed profile. */
   readonly unit: Unit;
+  /** Consumption or signing-key chain identifier or verified chain facts. */
   readonly chain: string;
 }
 
 /** Verified segment and how its start key relates to the caller's pins. */
 export interface SegmentFacts {
+  /** Verified anchored-export bindings for the segment. */
   readonly export: AnchoredExportFacts | v2.AnchoredExportFacts | v3.AnchoredExportFacts;
+  /** How the first segment key relates to the caller’s pins. */
   readonly startKey: "pinned" | "succeeded" | "vouched";
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
@@ -90,12 +117,32 @@ function lineage(subject: string, schedule: string): string {
   return utf8Str(base64urlEncode(sha256(lineageDomain, ...framed([strUtf8(subject), strUtf8(schedule)]))));
 }
 
-/** Returns the exact profile identity digest used in content assertions. */
+/**
+ * Returns the exact profile identity digest used in content assertions.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.equal(evidenceArchive.profileDigest().length, 32);
+ * ```
+ */
 export function profileDigest(): Uint8Array {
   return sha256(strUtf8(evidenceProfile));
 }
 
-/** Returns the content assertion subject for one subject and schedule. */
+/**
+ * Returns the content assertion subject for one subject and schedule.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * const subject = evidenceArchive.lineageSubject("stream", "daily");
+ * assert.ok(subject.ok);
+ * assert.equal(subject.value.length, 43);
+ * ```
+ */
 export function lineageSubject(subject: string, schedule: string, bounds: Bounds = MAXIMUM_BOUNDS): Result<string> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -117,7 +164,18 @@ function measure(chunks: readonly Uint8Array[], b: Bounds): Measurement {
   return { digest: sha256Concat(chunks), length };
 }
 
-/** Measures the exact concatenated bytes of a nonempty chunk list. */
+/**
+ * Measures the exact concatenated bytes of a nonempty chunk list.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive, strUtf8 } from "@bounded-authority-protocol/verifier";
+ * const measure = evidenceArchive.measurePart([strUtf8("ab"), strUtf8("c")]);
+ * assert.ok(measure.ok);
+ * assert.equal(measure.value.length, 3);
+ * ```
+ */
 export function measurePart(chunks: readonly Uint8Array[], bounds: Bounds = MAXIMUM_BOUNDS): Result<Measurement> {
   return trying(() => measure(chunks, coerceBounds(bounds)));
 }
@@ -126,7 +184,16 @@ function runState(inventory: Inventory, previous: RunState): RunState {
   return inventory.amends === null ? { kind: inventory.more ? "open" : "closed", run: inventory.run } : previous;
 }
 
-/** Checks the exact inventory and its content assertion against independently supplied trust. */
+/**
+ * Checks exact inventory bytes and their signed content assertion under independent trust.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.verifyGeneration(new Uint8Array(), new Uint8Array(), {} as evidenceArchive.ExpectedGeneration), { ok: false });
+ * ```
+ */
 export function verifyGeneration(bytes: Uint8Array, assertion: Uint8Array, expected: ExpectedGeneration): Result<GenerationFacts> {
   return trying(() => {
     shape(expected, ["signer", "issuer", "audience", "subject", "schedule", "time"], "bounds");
@@ -177,7 +244,17 @@ function partsOf(facts: GenerationFacts): readonly Part[] {
   return parts;
 }
 
-/** Checks the direct successor relation and carries forward the retained checkpoint. */
+/**
+ * Checks the direct successor relation and carries forward the retained checkpoint.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * const missing = {} as evidenceArchive.GenerationFacts;
+ * assert.deepEqual(evidenceArchive.verifyNext(missing, missing), { ok: false });
+ * ```
+ */
 export function verifyNext(previous: GenerationFacts, next: GenerationFacts, bounds: Bounds = MAXIMUM_BOUNDS): Result<GenerationFacts> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -202,7 +279,16 @@ export function verifyNext(previous: GenerationFacts, next: GenerationFacts, bou
   });
 }
 
-/** Checks exact set equality between measured parts and the verified inventory. */
+/**
+ * Checks exact set equality between measured parts and the verified inventory.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.verifyParts({} as evidenceArchive.GenerationFacts, []), { ok: false });
+ * ```
+ */
 export function verifyParts(facts: GenerationFacts, held: readonly HeldPart[]): Result<void> {
   return trying(() => {
     const parts = partsOf(facts);
@@ -249,7 +335,16 @@ function readPage(parts: readonly Part[], ref: string, bytes: Uint8Array, b: Bou
   return page.records;
 }
 
-/** Reads record values only after authenticating the exact page under the verified inventory. */
+/**
+ * Reads record values only after authenticating the exact page under the verified inventory.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.readRecords({} as evidenceArchive.GenerationFacts, "p-1", new Uint8Array()), { ok: false });
+ * ```
+ */
 export function readRecords(facts: GenerationFacts, ref: string, bytes: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<readonly EvidenceRecord[]> {
   return trying(() => readPage(partsOf(facts), ref, bytes, coerceBounds(bounds)));
 }
@@ -301,7 +396,16 @@ function pinShape(pin: ChainPin): void {
     (pin.key.validBefore === null || Number.isSafeInteger(pin.key.validBefore)), "evidence archive: pin key shape");
 }
 
-/** Checks a segment's exact bytes, archived boundaries, key windows and optional succession path. */
+/**
+ * Checks a segment’s exact bytes, archived boundaries, key windows and optional succession path.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.verifySegment({} as evidenceArchive.GenerationFacts, [], {} as evidenceArchive.Record<"segment_context">, [], []), { ok: false });
+ * ```
+ */
 export function verifySegment(facts: GenerationFacts, chunks: readonly Uint8Array[], record: EvidenceRecord<"segment_context">,
   pins: readonly ChainPin[], transitions: readonly EvidenceRecord<"key_transition">[], bounds: Bounds = MAXIMUM_BOUNDS): Result<SegmentFacts> {
   return trying(() => {
@@ -338,7 +442,16 @@ export function verifySegment(facts: GenerationFacts, chunks: readonly Uint8Arra
   });
 }
 
-/** Verifies one independently pinned witness's receipt over the expected part digest. */
+/**
+ * Verifies one independently pinned witness’s receipt over the expected part digest.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.verifyWitness({} as evidenceArchive.Record<"witness">, new Uint8Array(32), new Uint8Array(32)), { ok: false });
+ * ```
+ */
 export function verifyWitness(record: EvidenceRecord<"witness">, expectedDigest: Uint8Array, key: Uint8Array,
   bounds: Bounds = MAXIMUM_BOUNDS): Result<void> {
   return trying(() => {
@@ -357,7 +470,17 @@ export function verifyWitness(record: EvidenceRecord<"witness">, expectedDigest:
   });
 }
 
-/** Checks an amendment against its capture and returns its exact witnessed records. */
+/**
+ * Checks an amendment against its capture and returns its exact witnessed records.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * const missing = {} as evidenceArchive.GenerationFacts;
+ * assert.deepEqual(evidenceArchive.verifyAmendment(missing, missing, []), { ok: false });
+ * ```
+ */
 export function verifyAmendment(original: GenerationFacts, amendment: GenerationFacts, pages: readonly HeldPage[],
   bounds: Bounds = MAXIMUM_BOUNDS): Result<readonly EvidenceRecord<"witness">[]> {
   return trying(() => {

@@ -19,51 +19,83 @@ export type Major = 1 | 2 | 3;
 
 /** All record kinds and their exact value fields. */
 export interface RecordValues {
-  decision: { atUs: number; verdict: "allow" | "deny"; reason: string | null; execution: string; verification: string;
-    grant: string | null; invocation: string | null; request: Uint8Array | null; binding: Uint8Array | null;
-    bindingKind: string | null; proof: Uint8Array | null; artifactFormat: string | null;
-    verifier: { package: string; profile: string; corpus: string; build: string; atUs: number } | null };
-  outcome: { decision: string; state: "completed" | "failed" | "indeterminate"; effect: "confirmed" | "not_executed" | "unknown"; atUs: number };
-  revocation: { targetKind: "grant" | "issuer_key"; target: string; atUs: number; effectiveAtUs: number | null; keyFingerprint: Uint8Array | null };
-  consumption: { decision: string; chain: string; sequence: number; segment: string | null; commitment: Uint8Array | null };
-  segment_context: { segment: string; major: Major; unit: Unit; objectVersion: string; chain: Omit<ExpectedChain, "bounds">;
-    startAnchor: Omit<ExpectedAnchor, "bounds">; endAnchor: Omit<ExpectedAnchor, "bounds">; transitions: readonly Omit<ExpectedKeyTransition, "bounds">[];
+  /** Reference to the recorded decision. */
+  decision: { /** Recorded Unix instant in microseconds. */ atUs: number; /** Recorded decision at capture. */ verdict: "allow" | "deny"; reason: string | null; /** Execution state recorded at capture. */ execution: string; /** Completed stage of protocol verification. */ verification: string;
+    /** Exact proposed grant payload, or the named grant reference in a record. */
+    grant: string | null; /** Exact invocation digest or recorded invocation reference. */ invocation: string | null; /** Bound invocation or grant digest, or recorded request digest. */ request: Uint8Array | null; /** Recorded binding digest, when present. */ binding: Uint8Array | null;
+    /** Binding type when a binding digest is present. */
+    bindingKind: string | null; /** Presented holder proof bytes or recorded proof digest. */ proof: Uint8Array | null; /** Application format for the bound artifact. */ artifactFormat: string | null;
+    /** Verifier identity and time recorded with the decision. */
+    verifier: { /** Verifier package identity recorded at capture. */ package: string; /** Profile identity recorded at verification. */ profile: string; /** Corpus revision recorded at verification. */ corpus: string; /** Build identity recorded at verification. */ build: string; /** Recorded Unix instant in microseconds. */ atUs: number } | null };
+  /** Recorded result of one decision. */
+  outcome: { /** Reference to the recorded decision. */ decision: string; /** Recorded outcome or witness obligation state. */ state: "completed" | "failed" | "indeterminate"; /** Recorded effect state or stated effect text. */ effect: "confirmed" | "not_executed" | "unknown"; /** Recorded Unix instant in microseconds. */ atUs: number };
+  /** Recorded withdrawal of a grant or issuer key. */
+  revocation: { /** Class of the revocation target. */ targetKind: "grant" | "issuer_key"; /** Named operation target and its exact version, or recorded revocation target. */ target: string; /** Recorded Unix instant in microseconds. */ atUs: number; /** Recorded effective time in microseconds. */ effectiveAtUs: number | null; /** Raw thumbprint of the relevant public key. */ keyFingerprint: Uint8Array | null };
+  /** Recorded link from a decision to a consumption row. */
+  consumption: { /** Reference to the recorded decision. */ decision: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** Recorded consumption sequence. */ sequence: number; /** Referenced anchored segment, when present. */ segment: string | null; /** Recorded evidence commitment, when present. */ commitment: Uint8Array | null };
+  /** Independent archive boundary and key context. */
+  segment_context: { /** Referenced anchored segment, when present. */ segment: string; /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact source storage version in the segment context. */ objectVersion: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: Omit<ExpectedChain, "bounds">;
+    /** Independently expected start boundary for the segment. */
+    startAnchor: Omit<ExpectedAnchor, "bounds">; /** Independently expected end boundary for the segment. */ endAnchor: Omit<ExpectedAnchor, "bounds">; /** Expected signed key transitions in chronological order. */ transitions: readonly Omit<ExpectedKeyTransition, "bounds">[];
+    /** Historical export keys in rollover order. */
     keys: readonly HistoricalPublicKey[] };
-  anchor: { major: Major; unit: Unit; compact: Uint8Array };
-  key_transition: { major: Major; unit: Unit; compact: Uint8Array; nextKey: HistoricalPublicKey };
-  key_epoch: { chain: string; effectiveAtUs: number; previousKey: string; nextKey: string };
-  removal: { segment: string; chain: string; firstSequence: number; lastSequence: number; rowCount: number;
-    previousHash: Uint8Array; lastHash: Uint8Array; digest: Uint8Array; atUs: number };
-  witness: { part: string; digest: Uint8Array; witnessedAtUs: number; signature: Uint8Array; keyFingerprint: Uint8Array; class: "operator" | "independent" };
-  witness_obligation: { part: string; digest: Uint8Array; state: "pending" | "failed"; atUs: number };
+  /** Exact signed boundary anchor with its wire major and time unit. */
+  anchor: { /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact signed compact bytes. */ compact: Uint8Array };
+  /** Signed key handover and exact next public key. */
+  key_transition: { /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact signed compact bytes. */ compact: Uint8Array; /** Next public key or opaque identifier recorded in the key history. */ nextKey: HistoricalPublicKey };
+  /** Recorded effective time of an archive key handover. */
+  key_epoch: { /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** Recorded effective time in microseconds. */ effectiveAtUs: number; /** Opaque ID of the previous archive key. */ previousKey: string; /** Next public key or opaque identifier recorded in the key history. */ nextKey: string };
+  /** Recorded removal of a specific archived segment. */
+  removal: { /** Referenced anchored segment, when present. */ segment: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** First sequence of the contiguous range. */ firstSequence: number; /** Last sequence of the contiguous range. */ lastSequence: number; /** Number of rows in the range. */ rowCount: number;
+    /** Hash immediately preceding the range. */
+    previousHash: Uint8Array; /** Hash of the final row. */ lastHash: Uint8Array; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Recorded Unix instant in microseconds. */ atUs: number };
+  /** A signed receipt for exact part bytes. */
+  witness: { /** Archive part reference in the receipt. */ part: string; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Signed witness instant in microseconds. */ witnessedAtUs: number; /** Exact raw signature bytes supplied by the producer. */ signature: Uint8Array; /** Raw thumbprint of the relevant public key. */ keyFingerprint: Uint8Array; /** Independence class of the witness. */ class: "operator" | "independent" };
+  /** Recorded requirement for an outstanding witness. */
+  witness_obligation: { /** Archive part reference in the receipt. */ part: string; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Recorded outcome or witness obligation state. */ state: "pending" | "failed"; /** Recorded Unix instant in microseconds. */ atUs: number };
 }
 
 /** Kind of a page of evidence records. */
 export type RecordKind = keyof RecordValues;
 /** One typed record in a verified page. */
 export type EvidenceRecord<K extends RecordKind = RecordKind> = { [Kind in K]: {
+  /** Explicit variant or profile identifier. */
   readonly kind: Kind;
+  /** Unique subject-scoped reference. */
   readonly ref: string;
+  /** Typed fields for the selected record kind. */
   readonly values: Readonly<RecordValues[Kind]>;
 } }[K];
 /** Kind of an inventoried evidentiary part. */
 export type PartKind = RecordKind | "segment" | "statement";
 /** Exact-byte commitment for one part of an evidence generation. */
 export interface Part {
+  /** Unique subject-scoped reference. */
   readonly ref: string;
+  /** Explicit variant or profile identifier. */
   readonly kind: PartKind;
+  /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
   readonly digest: Uint8Array;
+  /** Length of the exact part bytes. */
   readonly length: number;
+  /** Expected record count for the part. */
   readonly records: number;
 }
 /** Inventory of one capture or amendment in an evidence lineage. */
 export interface Inventory {
+  /** Opaque owner identity of the evidence stream. */
   readonly subject: string;
+  /** Opaque capture-schedule identifier. */
   readonly schedule: string;
+  /** Opaque capture-run identifier. */
   readonly run: string;
+  /** Unix time at capture, in microseconds. */
   readonly capturedAtUs: number;
+  /** Whether the current capture run continues. */
   readonly more: boolean;
+  /** Digest of the amended assertion, or null for a capture. */
   readonly amends: Uint8Array | null;
+  /** Part commitments in ascending reference order. */
   readonly parts: readonly Part[];
 }
 
@@ -233,7 +265,16 @@ export function readInventory(bytes: Uint8Array, b: Bounds): Inventory {
   return redactedInspection(value, "EvidenceArchive.Inventory");
 }
 
-/** Encodes one closed inventory in canonical bytes ready for a content assertion. */
+/**
+ * Encodes one closed inventory in canonical bytes ready for a content assertion.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.ok(evidenceArchive.encodeInventory({ subject: "stream", schedule: "daily", run: "run-1", capturedAtUs: 12, more: false, amends: null, parts: [] }).ok);
+ * ```
+ */
 export function encodeInventory(value: Inventory, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -247,7 +288,16 @@ export function encodeInventory(value: Inventory, bounds: Bounds = MAXIMUM_BOUND
   });
 }
 
-/** Decodes canonical inventory contents with signature and trust unevaluated. */
+/**
+ * Decodes canonical inventory contents with signature and trust unevaluated.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(evidenceArchive.decodeInventory(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeInventory(bytes: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Inventory> {
   return trying(() => readInventory(bytes, coerceBounds(bounds)));
 }
@@ -291,7 +341,17 @@ export function recordPage(bytes: Uint8Array, b: Bounds): { kind: RecordKind; re
   return { kind, records };
 }
 
-/** Encodes an ordered page containing one through 256 records of a single kind. */
+/**
+ * Encodes an ordered page containing one through 256 records of a single kind.
+ * @category Evidence archives
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { evidenceArchive } from "@bounded-authority-protocol/verifier";
+ * const page = evidenceArchive.encodeRecords("outcome", [{ kind: "outcome", ref: "outcome", values: { decision: "decision-1", state: "failed", effect: "unknown", atUs: 12 } }]);
+ * assert.ok(page.ok);
+ * ```
+ */
 export function encodeRecords<K extends RecordKind>(kind: K, records: readonly EvidenceRecord<K>[], bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     const b = coerceBounds(bounds);

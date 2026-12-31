@@ -15,39 +15,53 @@ const contextFields = ["workingDirectory", "roots", "toolServers"];
 
 /** One canonical absolute filesystem root and its requested mode. */
 export interface Root {
+  /** Filesystem root or schema path. */
   readonly path: string;
+  /** Requested read or write access. */
   readonly mode: "read" | "write";
 }
 
 /** An executable with exact positional arguments and an optional final rest marker. */
 export interface CommandPattern {
+  /** Canonical absolute executable path. */
   readonly executable: string;
-  readonly arguments: readonly (string | { readonly rest: true })[];
+  /** Exact positional arguments and optional final remainder marker. */
+  readonly arguments: readonly (string | { /** Matches any remainder of the command arguments. */ readonly rest: true })[];
 }
 
 /** A local tool-server command or a normalized remote HTTPS destination. */
-export type ToolServer = { readonly name: string; readonly command: string; readonly args: readonly string[]; readonly env: readonly [] } |
-  { readonly name: string; readonly type: "http" | "sse"; readonly url: string; readonly headers: readonly [] };
+export type ToolServer = { /** Exact configured identifier. */ readonly name: string; /** Canonical local executable path. */ readonly command: string; /** Exact arguments for a local server command. */ readonly args: readonly string[]; /** Empty environment declaration for a local tool server. */ readonly env: readonly [] } |
+  { /** Exact configured identifier. */ readonly name: string; /** Explicit remote tool-server transport. */ readonly type: "http" | "sse"; /** Normalized HTTPS endpoint of a remote tool server. */ readonly url: string; /** Empty header declaration for a remote server. */ readonly headers: readonly [] };
 
 /** Filesystem, process, network and publication bounds declared by an issuer. */
 export interface SandboxBounds {
+  /** Permitted filesystem roots with their read or write modes. */
   readonly fileSystemRoots: readonly Root[];
+  /** Permitted executables and their argument patterns. */
   readonly commandPatterns: readonly CommandPattern[];
+  /** Allowed normalized HTTPS destinations. */
   readonly networkDestinations: readonly string[];
-  readonly publication?: { readonly broker: string } | null;
+  /** Optional publication broker restriction. */
+  readonly publication?: { /** Normalized HTTPS endpoint of the publication broker. */ readonly broker: string } | null;
 }
 
 /** Session configuration chosen by the host for containment checking. */
 export interface SessionContext {
+  /** Requested canonical absolute working directory. */
   readonly workingDirectory: string;
+  /** Requested filesystem roots in the planned session. */
   readonly roots: readonly Root[];
+  /** Requested local and remote tool servers. */
   readonly toolServers: readonly ToolServer[];
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
 /** Session configuration bound to both the policy and the exact signed statement. */
 export interface SessionIntent extends Omit<SessionContext, "bounds"> {
+  /** Raw digest of the canonical sandbox policy. */
   readonly boundsDigest: Uint8Array;
+  /** SHA-256 of the exact signed bounds statement. */
   readonly statementDigest: Uint8Array;
 }
 
@@ -198,12 +212,32 @@ export function policyDigest(bytes: Uint8Array): Uint8Array {
   return sha256(domain, ...framed([bytes]));
 }
 
-/** Validates and sorts the policy, returning exact canonical bytes. */
+/**
+ * Validates and sorts the policy, returning exact canonical bytes.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.ok(sessionBounds.canonicalBounds({ fileSystemRoots: [], commandPatterns: [], networkDestinations: [] }).ok);
+ * ```
+ */
 export function canonicalBounds(policy: SandboxBounds, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => canonicalPolicy(policy, coerceBounds(bounds)).bytes);
 }
 
-/** Returns the framed digest of the canonical policy. */
+/**
+ * Returns the framed digest of the canonical policy.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * const digest = sessionBounds.boundsDigest({ fileSystemRoots: [], commandPatterns: [], networkDestinations: [] });
+ * assert.ok(digest.ok);
+ * assert.equal(digest.value.length, 32);
+ * ```
+ */
 export function boundsDigest(policy: SandboxBounds, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => policyDigest(canonicalPolicy(policy, coerceBounds(bounds)).bytes));
 }
@@ -261,7 +295,17 @@ export function contains(policy: SandboxBounds, context: Pick<SessionContext, "r
   });
 }
 
-/** Checks that all requested roots and tool servers fit the supplied sandbox bounds. */
+/**
+ * Checks that all requested roots and tool servers fit the supplied sandbox bounds.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * const policy = { fileSystemRoots: [{ path: "/work", mode: "read" as const }], commandPatterns: [], networkDestinations: [] };
+ * assert.equal(sessionBounds.withinBounds(policy, { workingDirectory: "/work", roots: policy.fileSystemRoots, toolServers: [] }), true);
+ * ```
+ */
 export function withinBounds(policy: SandboxBounds, context: SessionContext): boolean {
   const result = trying(() => {
     shape(context, contextFields, "bounds");
@@ -271,7 +315,16 @@ export function withinBounds(policy: SandboxBounds, context: SessionContext): bo
   return result.ok && result.value;
 }
 
-/** Constructs the canonical typed arguments of the major-2 session-create request. */
+/**
+ * Constructs the canonical typed arguments of a major-2 session-create request.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.sessionArguments({} as sessionBounds.SessionIntent), { ok: false });
+ * ```
+ */
 export function sessionArguments(intent: SessionIntent, bounds: Bounds = MAXIMUM_BOUNDS): Result<Tagged> {
   return trying(() => {
     shape(intent, [...contextFields, "boundsDigest", "statementDigest"]);

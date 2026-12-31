@@ -25,66 +25,98 @@ const number = (value: number): Tagged => ({ t: "int", v: value });
 
 /** Issuer producer fields for a major-2 budget assertion. */
 export interface Assertion {
+  /** Exact public-key identifier. */
   readonly keyId: string;
+  /** Signed unique artifact identifier. */
   readonly jti: string;
+  /** Exact issuer identity in the signed payload. */
   readonly iss: string;
+  /** Exact audience scoped by the signed object. */
   readonly aud: string;
+  /** Digest of the exact signed grant compact. */
   readonly grantDigest: Uint8Array;
+  /** Three-letter minor-unit currency. */
   readonly currency: string;
+  /** Signed ceiling or the standing form’s cap rules. */
   readonly cap: number;
+  /** Cumulative spent minor units reported by the issuer. */
   readonly spent: number;
+  /** Signed sequence for the corresponding budget scope. */
   readonly seq: number;
+  /** Inclusive start of the signed window. */
   readonly windowStart: number;
+  /** Exclusive end of the signed window. */
   readonly windowEnd: number;
+  /** Signed issue time in Unix seconds. */
   readonly iat: number;
 }
 
 /** Structurally decoded budget claims with verification unevaluated. */
 export interface Decoded extends Assertion {
+  /** Completed stage of protocol verification. */
   readonly verification: "not_evaluated";
 }
 
 /** Host-supplied trusted keys, sequence floor and evaluation context. */
 export interface Expected {
+  /** Already-trusted historical issuer keys. */
   readonly rootKeys: readonly HistoricalPublicKey[];
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** The host’s durable minimum sequence for this lineage. */
   readonly minSeq: number;
+  /** Caller-supplied evaluation time. */
   readonly now: number;
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
 /** Exact grant and assertion compacts for one already-verified chain link. */
 export interface Link {
+  /** Exact signed parent budget assertion compact. */
   readonly parentAssertion: Uint8Array;
+  /** Exact parent grant compact. */
   readonly parentGrant: Uint8Array;
+  /** Exact signed child budget assertion compact. */
   readonly childAssertion: Uint8Array;
+  /** Exact delegated child grant compact. */
   readonly childGrant: Uint8Array;
 }
 
 /** Independent context and sequence floors for a parent and child assertion. */
 export interface ExpectedLink extends Omit<Expected, "minSeq"> {
+  /** Durably retained floor for the parent assertion. */
   readonly parentMinSeq: number;
+  /** Durably retained floor for the child assertion. */
   readonly childMinSeq: number;
 }
 
 /** Redacted verified bindings for one budget assertion. */
 export interface Facts extends Omit<Assertion, "currency" | "cap" | "spent"> {
+  /** Wire revision or exact opaque object version. */
   readonly version: 2;
+  /** Raw thumbprint of the relevant public key. */
   readonly keyFingerprint: Uint8Array;
+  /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
   readonly digest: Uint8Array;
+  /** Completed stage of protocol verification. */
   readonly verification: "signature_and_window";
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
 /** Verified bindings for both budget assertions at one delegation link. */
 export interface LinkFacts {
+  /** Verified parent assertion bindings. */
   readonly parent: Facts;
+  /** Verified child assertion bindings. */
   readonly child: Facts;
 }
 
 /** Remaining minor units or the single value-free refusal. */
-export type Headroom = { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: "exceeded" };
+export type Headroom = { readonly ok: true; /** Amount returned after applying the verifier’s checks. */ readonly value: number } | { readonly ok: false; readonly error: "exceeded" };
 
 function nonnegative(value: unknown, bounds: Bounds): asserts value is number {
   integer(value, bounds);
@@ -121,7 +153,16 @@ function parse(compact: Uint8Array, b: Bounds) {
   return { segments, decoded };
 }
 
-/** Produces the exact issuer signing segments for a budget assertion. */
+/**
+ * Produces exact issuer signing segments for a budget assertion.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.signingInput({} as budgetAssertion.Assertion), { ok: false });
+ * ```
+ */
 export function signingInput(assertion: Assertion, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => {
     shape(assertion, assertionFields);
@@ -143,7 +184,16 @@ export function signingInput(assertion: Assertion, bounds: Bounds = MAXIMUM_BOUN
   });
 }
 
-/** Assembles exact previously prepared bytes and a caller-supplied strict Ed25519 signature. */
+/**
+ * Assembles exact prepared bytes with a caller-supplied Ed25519 signature.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion, type SigningInput } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.assembleCompact({} as SigningInput, new Uint8Array()), { ok: false });
+ * ```
+ */
 export function assembleCompact(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     shape(input, ["kind", "protectedSegment", "payloadSegment"]);
@@ -159,7 +209,16 @@ export function assembleCompact(input: SigningInput, signature: Uint8Array, boun
   });
 }
 
-/** Decodes closed canonical claims for diagnostics. */
+/**
+ * Decodes closed canonical claims for diagnostics.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.decode(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decode(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Decoded> {
   return trying(() => redactedInspection<Decoded>({ ...parse(compact, coerceBounds(bounds)).decoded, verification: "not_evaluated" }, "BudgetAssertion.Decoded"));
 }
@@ -185,7 +244,16 @@ function verifyParsed(parsed: ReturnType<typeof parse>, compact: Uint8Array, gra
     seq, windowStart, windowEnd, iat, digest: sha256(compact), verification: "signature_and_window", trust: "not_evaluated" }, "BudgetAssertion.Facts");
 }
 
-/** Verifies an issuer budget assertion bound to the exact signed ordinary or offline root grant. */
+/**
+ * Verifies an issuer budget assertion bound to the exact signed ordinary or offline root grant.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.verify(new Uint8Array(), new Uint8Array(), {} as budgetAssertion.Expected), { ok: false });
+ * ```
+ */
 export function verify(compact: Uint8Array, grantCompact: Uint8Array, expected: Expected): Result<Facts> {
   return trying(() => {
     shape(expected, ["rootKeys", "issuer", "audience", "minSeq", "now"], "bounds");
@@ -200,7 +268,16 @@ export function verify(compact: Uint8Array, grantCompact: Uint8Array, expected: 
   });
 }
 
-/** Checks accounting attenuation for one link of a delegation chain verified by the host. */
+/**
+ * Checks accounting attenuation for one link of a delegation chain verified by the host.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.verifyLink({} as budgetAssertion.Link, {} as budgetAssertion.ExpectedLink), { ok: false });
+ * ```
+ */
 export function verifyLink(link: Link, expected: ExpectedLink): Result<LinkFacts> {
   return trying(() => {
     shape(link, ["parentAssertion", "parentGrant", "childAssertion", "childGrant"]);
@@ -224,7 +301,16 @@ export function verifyLink(link: Link, expected: ExpectedLink): Result<LinkFacts
   });
 }
 
-/** Calculates the signed remaining headroom after one amount, for the compact bound to the facts. */
+/**
+ * Calculates the remaining signed headroom after one amount using the exact verified compact.
+ * @category Budget assertions
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { budgetAssertion } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(budgetAssertion.headroom(new Uint8Array(), {} as budgetAssertion.Facts, 1), { ok: false, error: "exceeded" });
+ * ```
+ */
 export function headroom(compact: Uint8Array, facts: Facts, amount: number): Headroom {
   const result = trying(() => {
     const b = MAXIMUM_BOUNDS;

@@ -7,6 +7,7 @@ import { bytes, checkAssemblyBounds, digest, EDDSA, equal, exact, identifier, in
 import { artifactHash, invocationId, shape } from "./detached_artifact_fields.js";
 import { sha256, verifyStrict } from "./ed25519.js";
 import { assert, trying, type Result } from "./error.js";
+import type { EnvelopeFacts } from "./facts.js";
 import { jcsEncode } from "./jcs.js";
 import { jsonDecode, type Tagged } from "./json.js";
 import { publicKeyThumbprintRaw } from "./jwk.js";
@@ -15,7 +16,7 @@ import { issuedInWindow } from "./root_keys.js";
 import { arrayBound, canonicalPolicy, contains, opaque, policyDigest, policyFromWire, sessionArguments, sessionContext, text,
   wireArray, wireDigest, wireEncode, wireMap, wireText, withinBounds, type SandboxBounds, type SessionContext, type SessionIntent } from "./session_policy.js";
 import type { HistoricalPublicKey } from "./v1.js";
-import { checkEnvelope, decodeGrant, proofSigningInput, type EnvelopeFacts, type TrustedIssuer } from "./v2.js";
+import { checkEnvelope, decodeGrant, proofSigningInput, type TrustedIssuer } from "./v2.js";
 
 export { boundsDigest, canonicalBounds, sessionArguments, withinBounds } from "./session_policy.js";
 export type { CommandPattern, Root, SandboxBounds, SessionContext, SessionIntent, ToolServer } from "./session_policy.js";
@@ -31,115 +32,181 @@ const number = (value: number): Tagged => ({ t: "int", v: value });
 
 /** Signed issuer fields for a canonical policy. */
 export interface BoundsStatement {
+  /** Key ID from the issuer’s protected header. */
   readonly issuerKeyId: string;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Exact application build identity. */
   readonly buildIdentity: string;
+  /** Expected single-use ceremony challenge. */
   readonly nonce: string;
+  /** Expected issuer decision reference. */
   readonly decisionId: string;
+  /** Signed issue time in Unix seconds. */
   readonly issuedAt: number;
+  /** Inclusive start of validity in Unix seconds. */
   readonly notBefore: number;
+  /** Exclusive expiry in Unix seconds. */
   readonly expiresAt: number;
+  /** Canonical issuer sandbox restrictions. */
   readonly sandboxBounds: SandboxBounds;
 }
 
 /** Closed caller-supplied context for a fresh issuer statement. */
 export interface ExpectedBoundsStatement {
+  /** Explicit already-trusted issuer public key. */
   readonly trustedIssuer: HistoricalPublicKey;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Exact application build identity. */
   readonly buildIdentity: string;
+  /** Expected single-use ceremony challenge. */
   readonly nonce: string;
+  /** Expected issuer decision reference. */
   readonly decisionId: string;
+  /** Caller-supplied Unix time in seconds. */
   readonly evaluationTime: number;
+  /** Explicit permitted time skew in seconds. */
   readonly clockSkew: number;
+  /** Host-observed nonce history for the statement. */
   readonly seenNonces: readonly string[];
+  /** Caller-selected tighter verification limits. */
   readonly bounds?: Bounds;
 }
 
 /** Decoded statement and policy digest, with verification unevaluated. */
 export interface DecodedBoundsStatement extends BoundsStatement {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** Raw digest of the canonical sandbox policy. */
   readonly boundsDigest: Uint8Array;
+  /** Completed stage of protocol verification. */
   readonly verification: "not_evaluated";
 }
 
 /** Host-pinned bindings after checking the issuer statement's signature and context. */
 export interface BoundsStatementFacts extends Omit<DecodedBoundsStatement, "verification"> {
+  /** Raw thumbprint of the trusted issuer key. */
   readonly issuerKeyFingerprint: Uint8Array;
+  /** SHA-256 of the exact signed bounds statement. */
   readonly statementDigest: Uint8Array;
+  /** Completed stage of protocol verification. */
   readonly verification: "signature_and_binding";
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
 /** Producer input for the major-2 proof on a session creation request. */
 export interface SessionProof {
+  /** Raw holder public key for the proof. */
   readonly holderPublicKey: Uint8Array;
+  /** Exact compact of the applicable grant. */
   readonly grantCompact: Uint8Array;
+  /** Holder proof identifier. */
   readonly proofId: string;
+  /** Independent invocation UUID. */
   readonly invocationId: string;
+  /** Signed issue time in Unix seconds. */
   readonly issuedAt: number;
+  /** Expected single-use ceremony challenge. */
   readonly nonce: string;
+  /** Exact normalized HTTPS request target. */
   readonly targetUri: string;
+  /** Requested session configuration and its two signed digest bindings. */
   readonly intent: SessionIntent;
 }
 
 /** Presented ordinary major-2 grant and holder proof. */
 export interface Credentials {
+  /** Exact proposed grant payload, or the named grant reference in a record. */
   readonly grant: Uint8Array;
+  /** Presented holder proof bytes or recorded proof digest. */
   readonly proof: Uint8Array;
 }
 
 /** Independent session request context and the issuer statement to reverify. */
 export interface ExpectedSession {
+  /** Explicit already-trusted issuer public key. */
   readonly trustedIssuer: TrustedIssuer;
+  /** Issuer from the signed object or independent caller context. */
   readonly issuer: string;
+  /** Audience from independent caller context. */
   readonly audience: string;
+  /** Exact normalized HTTPS request target. */
   readonly targetUri: string;
+  /** Independent invocation UUID. */
   readonly invocationId: string;
+  /** Upper bound on proof age in seconds. */
   readonly proofMaxAge: number;
+  /** Requested session configuration and its two signed digest bindings. */
   readonly intent: SessionIntent;
+  /** Exact issuer bounds statement compact supplied by the caller. */
   readonly boundsStatement: Uint8Array;
+  /** Caller’s exact issuer context for the bounds statement. */
   readonly statementContext: ExpectedBoundsStatement;
 }
 
 /** One declared enforcement mechanism for a canonical policy member. */
 export interface Mechanism {
+  /** JSON-pointer path to one canonical policy member. */
   readonly member: string;
+  /** Declared enforcement mechanism. */
   readonly mechanism: "filesystem-mediation" | "process-mediation" | "network-mediation" | "publication-broker" | "deny-all";
 }
 
 /** Producer fields for a host-signed enforcement acknowledgment. */
 export interface EnforcementAcknowledgment {
+  /** Issuer-selected host key identifier. */
   readonly hostKeyId: string;
+  /** Raw digest of the canonical sandbox policy. */
   readonly boundsDigest: Uint8Array;
+  /** SHA-256 of the exact signed bounds statement. */
   readonly statementDigest: Uint8Array;
+  /** Independent invocation UUID. */
   readonly invocationId: string;
+  /** Opaque host session ID. */
   readonly sessionId: string;
+  /** Signed issue time in Unix seconds. */
   readonly issuedAt: number;
+  /** Declared mediation entries for canonical policy member paths. */
   readonly mechanisms: readonly Mechanism[];
 }
 
 /** Independent host key, session binding and policy context for an acknowledgment. */
 export interface ExpectedAcknowledgment {
+  /** Explicit historical public key of the host. */
   readonly trustedHost: HistoricalPublicKey;
+  /** Independent invocation UUID. */
   readonly invocationId: string;
+  /** Opaque host session ID. */
   readonly sessionId: string;
+  /** Exact issuer bounds statement compact supplied by the caller. */
   readonly boundsStatement: Uint8Array;
+  /** Caller’s exact issuer context for the bounds statement. */
   readonly statementContext: ExpectedBoundsStatement;
+  /** Independent session configuration to compare with bounds. */
   readonly sessionContext: SessionContext;
 }
 
 /** Decoded host claims with verification unevaluated. */
 export interface DecodedEnforcementAcknowledgment extends EnforcementAcknowledgment {
+  /** Wire revision or exact opaque object version. */
   readonly version: 1;
+  /** Completed stage of protocol verification. */
   readonly verification: "not_evaluated";
 }
 
 /** Verified declarations and bindings for a host acknowledgment. */
 export interface EnforcementAcknowledgmentFacts extends Omit<DecodedEnforcementAcknowledgment, "verification"> {
+  /** Raw thumbprint of the authenticated host key. */
   readonly hostKeyFingerprint: Uint8Array;
+  /** Completed stage of protocol verification. */
   readonly verification: "signature_and_binding";
+  /** Caller trust policy remains unevaluated. */
   readonly trust: "not_evaluated";
 }
 
@@ -266,7 +333,16 @@ function statement(compact: Uint8Array, expected: ExpectedBoundsStatement): Boun
     verification: "signature_and_binding", trust: "not_evaluated" }, "SessionBounds.BoundsStatementFacts");
 }
 
-/** Produces canonical issuer signing segments and binds the computed policy digest. */
+/**
+ * Produces canonical issuer signing segments and binds the computed policy digest.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.boundsStatementSigningInput({} as sessionBounds.BoundsStatement), { ok: false });
+ * ```
+ */
 export function boundsStatementSigningInput(value: BoundsStatement, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => {
     shape(value, ["issuerKeyId", "issuer", "audience", "buildIdentity", "nonce", "decisionId", "issuedAt", "notBefore", "expiresAt", "sandboxBounds"]);
@@ -280,7 +356,16 @@ export function boundsStatementSigningInput(value: BoundsStatement, bounds: Boun
   });
 }
 
-/** Assembles and revalidates an issuer bounds statement. */
+/**
+ * Assembles and revalidates an issuer bounds statement.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds, type SigningInput } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.assembleBoundsStatement({} as SigningInput, new Uint8Array()), { ok: false });
+ * ```
+ */
 export function assembleBoundsStatement(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -290,18 +375,45 @@ export function assembleBoundsStatement(input: SigningInput, signature: Uint8Arr
   });
 }
 
-/** Decodes the canonical bounds statement with verification unevaluated. */
+/**
+ * Decodes the canonical bounds statement with verification unevaluated.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.decodeBoundsStatement(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeBoundsStatement(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<DecodedBoundsStatement> {
   return trying(() => redactedInspection<DecodedBoundsStatement>({ ...parsed(statementKind, compact, coerceBounds(bounds), statementFields).value,
     verification: "not_evaluated" }, "SessionBounds.DecodedBoundsStatement"));
 }
 
-/** Verifies the issuer statement against its policy, nonce, trust, and exact caller context. */
+/**
+ * Verifies the issuer statement against its policy, nonce, trust, and exact caller context.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.checkBoundsStatement(new Uint8Array(), {} as sessionBounds.ExpectedBoundsStatement), { ok: false });
+ * ```
+ */
 export function checkBoundsStatement(compact: Uint8Array, expected: ExpectedBoundsStatement): Result<BoundsStatementFacts> {
   return trying(() => statement(compact, expected));
 }
 
-/** Prepares a standard major-2 proof over the exact canonical session arguments. */
+/**
+ * Prepares a standard major-2 proof over the exact canonical session arguments.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.sessionProofSigningInput({} as sessionBounds.SessionProof), { ok: false });
+ * ```
+ */
 export function sessionProofSigningInput(value: SessionProof, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => {
     shape(value, ["holderPublicKey", "grantCompact", "proofId", "invocationId", "issuedAt", "nonce", "targetUri", "intent"]);
@@ -317,7 +429,16 @@ export function sessionProofSigningInput(value: SessionProof, bounds: Bounds = M
   });
 }
 
-/** Rechecks the issuer statement and verifies the major-2 session proof and containment. */
+/**
+ * Rechecks the issuer statement and verifies the major-2 session proof and containment.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.checkSessionProof({} as sessionBounds.Credentials, {} as sessionBounds.ExpectedSession), { ok: false });
+ * ```
+ */
 export function checkSessionProof(credentials: Credentials, expected: ExpectedSession): Result<EnvelopeFacts> {
   return trying(() => {
     shape(credentials, ["grant", "proof"]);
@@ -337,7 +458,16 @@ export function checkSessionProof(credentials: Credentials, expected: ExpectedSe
   });
 }
 
-/** Produces signing segments for a closed host acknowledgment. */
+/**
+ * Produces signing segments for a closed host acknowledgment.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.enforcementAcknowledgmentSigningInput({} as sessionBounds.EnforcementAcknowledgment), { ok: false });
+ * ```
+ */
 export function enforcementAcknowledgmentSigningInput(value: EnforcementAcknowledgment, bounds: Bounds = MAXIMUM_BOUNDS): Result<SigningInput> {
   return trying(() => {
     shape(value, ["hostKeyId", "boundsDigest", "statementDigest", "invocationId", "sessionId", "issuedAt", "mechanisms"]);
@@ -349,7 +479,16 @@ export function enforcementAcknowledgmentSigningInput(value: EnforcementAcknowle
   });
 }
 
-/** Assembles and revalidates a host enforcement acknowledgment. */
+/**
+ * Assembles and revalidates a host enforcement acknowledgment.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds, type SigningInput } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.assembleEnforcementAcknowledgment({} as SigningInput, new Uint8Array()), { ok: false });
+ * ```
+ */
 export function assembleEnforcementAcknowledgment(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
     const b = coerceBounds(bounds);
@@ -359,7 +498,16 @@ export function assembleEnforcementAcknowledgment(input: SigningInput, signature
   });
 }
 
-/** Decodes a host enforcement acknowledgment with verification unevaluated. */
+/**
+ * Decodes a host enforcement acknowledgment with verification unevaluated.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.decodeEnforcementAcknowledgment(new Uint8Array()), { ok: false });
+ * ```
+ */
 export function decodeEnforcementAcknowledgment(compact: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<DecodedEnforcementAcknowledgment> {
   return trying(() => redactedInspection<DecodedEnforcementAcknowledgment>({ ...parsed(ackKind, compact, coerceBounds(bounds), acknowledgmentFields).value,
     verification: "not_evaluated" }, "SessionBounds.DecodedEnforcementAcknowledgment"));
@@ -384,7 +532,16 @@ function coveredMechanisms(policy: SandboxBounds, mechanisms: readonly Mechanism
   return mechanisms.length === required.size && mechanisms.every(entry => required.get(entry.member)?.includes(entry.mechanism));
 }
 
-/** Verifies a host acknowledgment against the exact issuer statement and contained session. */
+/**
+ * Verifies a host acknowledgment against the exact issuer statement and contained session.
+ * @category Session bounds
+ * @example
+ * ```ts
+ * import assert from "node:assert/strict";
+ * import { sessionBounds } from "@bounded-authority-protocol/verifier";
+ * assert.deepEqual(sessionBounds.checkEnforcementAcknowledgment(new Uint8Array(), {} as sessionBounds.ExpectedAcknowledgment), { ok: false });
+ * ```
+ */
 export function checkEnforcementAcknowledgment(compact: Uint8Array, expected: ExpectedAcknowledgment): Result<EnforcementAcknowledgmentFacts> {
   return trying(() => {
     shape(expected, ["trustedHost", "invocationId", "sessionId", "boundsStatement", "statementContext", "sessionContext"]);
