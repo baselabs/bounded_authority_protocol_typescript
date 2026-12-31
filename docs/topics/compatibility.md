@@ -26,9 +26,10 @@ the trusted keys verifies the original artifacts before it makes an authorizatio
 
 ## Protocol coverage
 
-Verifier 3.1.0 implements the public verification profiles in Elixir `bounded_authority_protocol`
-2.1.0. Choose the wire major and profile explicitly. The contract-major 1 entry points are at
-package root, and majors 2 and 3 are under `v2` and `v3`.
+This package verifies every public profile of the Elixir package `bounded_authority_protocol`. Its
+[corpus summary](../how-to/corpus-adoption.md) names the protocol release it is tested against.
+Choose the wire major and profile explicitly. The contract-major 1 entry points are at the package
+root, and majors 2 and 3 are under `v2` and `v3`.
 
 | Task | Profiles and entry points |
 |---|---|
@@ -39,8 +40,8 @@ package root, and majors 2 and 3 are under `v2` and `v3`.
 | Bound offline and delegated use | `offlineGrant`, `delegation`, `budgetAssertion`, and `budgetWindow` |
 | Verify retained evidence | Consumption chains and anchored exports by major, major-1 offline chains, signed consumption records, and `evidenceArchive` |
 
-The 33 indexed corpora come from the published Elixir 2.1.0 package. The Elixir package also
-ships a WebAssembly verifier. Choose a profile entry point from the [cheatsheet](cheatsheet.md).
+The Elixir package also ships a WebAssembly verifier; this package does not. Choose a
+profile entry point from the [cheatsheet](cheatsheet.md).
 
 ## Cryptography backends
 
