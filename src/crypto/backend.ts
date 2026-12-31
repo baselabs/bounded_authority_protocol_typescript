@@ -48,3 +48,7 @@ export declare function digestEqual(a: Uint8Array, b: Uint8Array): boolean;
 // A fresh hash context that can be copied without retaining the input chunks.
 /** @internal */
 export declare function sha256Snapshot(): HashSnapshot;
+
+// RSASSA-PKCS1-v1_5 with SHA-256 and public exponent 65537, after profile size and shape gates.
+/** @internal */
+export declare function rs256Verify(modulus: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean;

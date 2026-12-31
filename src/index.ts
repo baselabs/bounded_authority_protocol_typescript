@@ -81,7 +81,7 @@ export * as v2 from "./v2_facade.js";
  * never authorize execution.
  * @see https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-v3.md#suite-rules
  */
-export * as v3 from "./v3.js";
+export * as v3 from "./v3_facade.js";
 
 /**
  * The bap-role-attestation/1 sibling profile binds a distinct public subject key to issuer or holder
@@ -207,6 +207,12 @@ export * as budgetWindow from "./budget_window.js";
 
 /** Issuer session bounds, bound holder proofs, and host enforcement acknowledgments. */
 export * as sessionBounds from "./session_bounds.js";
+
+/** Passkey approval documents, challenge construction, and verified answers. */
+export * as approvalDocument from "./approval_document.js";
+
+/** Signed descriptions of the effects proposed in approval documents. */
+export * as effectStatement from "./effect_statement.js";
 
 /** Typed projection and canonical artifact encoding for schema-resolved queries. */
 export * as queryProjection from "./query_projection.js";

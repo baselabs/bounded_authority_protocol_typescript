@@ -1,7 +1,7 @@
 // The node:crypto backend (contract: ./backend.ts). These are the bodies that lived in ../ed25519.ts and
 // ../es256.ts through 0.6.0, moved without a behavior change. This is the only module in the package
 // that imports node:crypto (test/decoupling.test.ts) or uses Buffer.
-import { createHash, createPublicKey, timingSafeEqual, verify as verifySig, type Hash, type KeyObject } from "node:crypto";
+import { constants, createHash, createPublicKey, timingSafeEqual, verify as verifySig, type Hash, type KeyObject } from "node:crypto";
 import { base64urlEncode } from "../base64url.js";
 import { utf8Str } from "../json.js";
 import { checkedParts } from "./parts.js";
@@ -82,4 +82,14 @@ export function p256Verify(key: BackendPublicKey, message: Uint8Array, sig64: Ui
 /** @internal */
 export function digestEqual(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** @internal */
+export function rs256Verify(modulus: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean {
+  try {
+    const key = createPublicKey({ format: "jwk", key: { kty: "RSA", n: utf8Str(base64urlEncode(modulus)), e: "AQAB" } });
+    return verifySig("sha256", message, { key, padding: constants.RSA_PKCS1_PADDING }, signature);
+  } catch {
+    return false;
+  }
 }

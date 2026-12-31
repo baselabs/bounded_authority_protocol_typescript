@@ -892,25 +892,30 @@ export function decodeGrant(compact: Uint8Array, bounds?: Bounds): Result<GrantD
     const seg = parseCompact(compact, b);
     const { kid } = parseGrantHeader(seg, b);
     const p = jsonDecode(seg.payloadBytes, b);
-    validateGrantPayload(p, b);
-    if (p.t !== "object") fail("decode_grant: payload object");
-    const pobj = p;
-    const iss = requireStringOrUri(pobj.v.get("iss"), "iss", b);
-    const jti = requireStringOrUri(pobj.v.get("jti"), "jti", b);
-    const aud = extractAudience(pobj.v.get("aud"), b);
-    const iat = requireInt(pobj.v.get("iat"), "iat");
-    const nbf = requireInt(pobj.v.get("nbf"), "nbf");
-    const exp = requireInt(pobj.v.get("exp"), "exp");
-    if (!(iat < exp) || !(nbf < exp)) fail("grant: times coherent");
-    const cnf = pobj.v.get("cnf")!;
-    requireObjectExact(cnf, ["jkt"], "grant cnf");
-    const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
-    return {
-      keyId: kid, issuer: iss, grantId: jti, audiences: aud,
-      issuedAt: iat, notBefore: nbf, expiresAt: exp,
-      holderThumbprint: jkt, verification: "not_evaluated" as const,
-    };
+    return decodeGrantPayload(p, b, kid);
   });
+}
+
+/** @internal */
+export function decodeGrantPayload(p: Tagged, b: Bounds, kid: string): GrantDecoded {
+  validateGrantPayload(p, b);
+  if (p.t !== "object") fail("decode_grant: payload object");
+  const pobj = p;
+  const iss = requireStringOrUri(pobj.v.get("iss"), "iss", b);
+  const jti = requireStringOrUri(pobj.v.get("jti"), "jti", b);
+  const aud = extractAudience(pobj.v.get("aud"), b);
+  const iat = requireInt(pobj.v.get("iat"), "iat");
+  const nbf = requireInt(pobj.v.get("nbf"), "nbf");
+  const exp = requireInt(pobj.v.get("exp"), "exp");
+  if (!(iat < exp) || !(nbf < exp)) fail("grant: times coherent");
+  const cnf = pobj.v.get("cnf")!;
+  requireObjectExact(cnf, ["jkt"], "grant cnf");
+  const jkt = requireB64urlN(cnf.v.get("jkt"), "jkt", 32);
+  return {
+    keyId: kid, issuer: iss, grantId: jti, audiences: aud,
+    issuedAt: iat, notBefore: nbf, expiresAt: exp,
+    holderThumbprint: jkt, verification: "not_evaluated" as const,
+  };
 }
 
 /**

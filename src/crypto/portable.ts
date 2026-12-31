@@ -15,7 +15,8 @@
 // turn its mutation test red (test/noble-options.test.ts proves the option name is honored).
 import { Point } from "@noble/ed25519";
 /** @internal */
-export { equalBytes as digestEqual } from "@noble/curves/utils.js";
+import { equalBytes } from "@noble/curves/utils.js";
+export { equalBytes as digestEqual };
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 as nobleSha256, sha512 } from "@noble/hashes/sha2.js";
 import { checkedParts } from "./parts.js";
@@ -119,4 +120,40 @@ export function p256Key(rawSec1_65: Uint8Array): BackendPublicKey {
 export function p256Verify(key: BackendPublicKey, message: Uint8Array, sig64: Uint8Array): boolean {
   const { raw } = keyOf(key, "p256");
   return p256.verify(sig64, message, raw, { lowS: false, prehash: true, format: "compact" });
+}
+
+const sha256DigestInfo = new Uint8Array([
+  0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02,
+  0x01, 0x05, 0x00, 0x04, 0x20,
+]);
+
+function unsigned(bytes: Uint8Array): bigint {
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  return value;
+}
+
+/** @internal */
+export function rs256Verify(modulus: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean {
+  const n = unsigned(modulus);
+  const s = unsigned(signature);
+  if (s >= n) return false;
+  let value = s;
+  // Raise to the fixed public exponent 2^16 + 1.
+  for (let i = 0; i < 16; i++) value = value * value % n;
+  value = value * s % n;
+  const actual = new Uint8Array(modulus.length);
+  for (let i = actual.length - 1; i >= 0; i--) {
+    actual[i] = Number(value & 255n);
+    value >>= 8n;
+  }
+  const hash = sha256(message);
+  const expected = new Uint8Array(modulus.length);
+  const hashOffset = expected.length - hash.length;
+  const infoOffset = hashOffset - sha256DigestInfo.length;
+  expected[1] = 1;
+  expected.fill(255, 2, infoOffset - 1);
+  expected.set(sha256DigestInfo, infoOffset);
+  expected.set(hash, hashOffset);
+  return equalBytes(actual, expected);
 }

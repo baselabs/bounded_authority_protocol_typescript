@@ -36,7 +36,7 @@ function refuses(fn: () => boolean): boolean {
 }
 
 test("both backends export exactly the contract's names, with their own BACKEND_ID", () => {
-  const names = ["BACKEND_ID", "digestEqual", "ed25519Cofactorless", "ed25519Key", "p256Key", "p256Verify", "sha256", "sha256Concat"];
+  const names = ["BACKEND_ID", "digestEqual", "ed25519Cofactorless", "ed25519Key", "p256Key", "p256Verify", "rs256Verify", "sha256", "sha256Concat", "sha256Snapshot"];
   assert.deepEqual(Object.keys(node).sort(), names);
   assert.deepEqual(Object.keys(portable).sort(), names);
   assert.equal(node.BACKEND_ID, "node");
