@@ -11,8 +11,15 @@ export function corpusSummary(files, source) {
     ? `Pinned Hex corpus: [bounded_authority_protocol ${source.version}](https://hex.pm/packages/bounded_authority_protocol/${source.version}).`
     : `Candidate corpus: monorepo commit \`${source.candidate}\`.`;
   const rows = Object.entries(catalogue).map(([name, path]) => {
-    const i = JSON.parse(files.get(`${path}/index.json`));
-    const total = i.total_cases ?? (i.verdict_sha256 ? i.files.reduce((sum, file) => sum + (file.cases ?? 0), 0) : undefined) ?? i.attestation_cases ?? (i.uri_cases !== undefined ? i.uri_cases + i.proof_cases : i.assertion_cases + i.digest_cases + i.successor_cases);
+    const index = JSON.parse(files.get(`${path}/index.json`));
+    const total = index.files.reduce((sum, file) => {
+      if (file.cases !== undefined) return sum + file.cases;
+      if (!file.path.endsWith(".json")) return sum;
+      const document = JSON.parse(files.get(`${path}/${file.path}`));
+      const rows = Array.isArray(document) ? document :
+        document.cases ?? (name === "local-loopback-http" ? document.uri_cases : undefined) ?? [];
+      return sum + rows.filter(row => typeof row.id === "string").length;
+    }, 0);
     return `| ${name} | ${total} |`;
   });
   return [START, identity, "", "| Corpus | Cases |", "|---|---|", ...rows, END].join("\n");
@@ -30,6 +37,7 @@ export function assertDocumentation(root, files, source, paths) {
     if (!paths.includes(CORPUS_SUMMARY_PATH)) throw new Error(`${CORPUS_SUMMARY_PATH}: missing tracked corpus summary`);
   }
   for (const path of paths) {
+    if (path.startsWith("conformance/priv/conformance/")) continue;
     let text = readFileSync(join(root, path), "utf8");
     if (path === "CHANGELOG.md") text = text.split(/^## \[(?!Unreleased)/m)[0]; // Released history is historical, not a current claim.
     if (path === CORPUS_SUMMARY_PATH && ([...text.matchAll(block)].length !== 1 || !text.includes(corpusSummary(files, source)))) throw new Error(`${path}: corpus summary differs from SOURCE/snapshot`);

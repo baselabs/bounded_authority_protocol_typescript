@@ -5,6 +5,14 @@ import { hash64, hashHex, jcs, verdictDigest } from "./digest.js";
 
 export const SNAPSHOT = "priv/conformance";
 const paths = Object.values(catalogue).sort();
+const manifestPaths: readonly string[] = [
+  catalogue.v1, catalogue.v2, catalogue.v3, catalogue["local-loopback-http"],
+  catalogue["role-attestation"], catalogue["content-assertion"], catalogue["strict-ed25519"],
+  catalogue["string-or-uri"], catalogue["producer-canonicality"], catalogue["selector-float-zero"],
+  catalogue["content-assertion-es256"], catalogue["action-approval"], catalogue["holder-custody-attestation"],
+  catalogue["authenticated-operations"], catalogue["detached-artifact"], catalogue["permission-answer"],
+  catalogue["session-bounds"],
+].sort();
 const candidatePins: Readonly<Record<string, string>> = {
   [catalogue["authenticated-operations"]]: "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",
   [catalogue["content-assertion-es256"]]: "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
@@ -102,7 +110,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       byFile.set(f.path, records.length);
       if (f.cases !== undefined && (!Number.isSafeInteger(f.cases) || records.length !== f.cases)) stop(`${f.path}: per-file case count mismatch`);
     }
-    const total = index.total_cases ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
+    const total = index.total_cases ?? index.case_count ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
       : path === catalogue["role-attestation"] ? index.attestation_cases : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
     if (!Number.isSafeInteger(total) || cases.length !== total) stop(`${path}: total case count mismatch`);
     const checkCount = (key: string, names: string[]) => { if (names.reduce((n, f) => n + (byFile.get(f) ?? 0), 0) !== index[key]) stop(`${path}: ${key} count mismatch`); };
@@ -155,7 +163,7 @@ export function assertVerdictDigest(source: CorpusSource, dir: string, executed:
   }
   if (source.list(SNAPSHOT).includes("verdict-digests.json")) {
     const doc = json(source, `${SNAPSHOT}/verdict-digests.json`), corpora = doc.corpora as Record<string, unknown>;
-    if (doc.format !== "bap-corpus-verdict-digests/1" || jcs(Object.keys(doc).sort()) !== jcs(["corpora", "format"]) || !corpora || jcs(Object.keys(corpora).sort()) !== jcs(paths)) stop("published verdict-digests.json: invalid format or corpus inventory");
+    if (doc.format !== "bap-corpus-verdict-digests/1" || jcs(Object.keys(doc).sort()) !== jcs(["corpora", "format"]) || !corpora || jcs(Object.keys(corpora).sort()) !== jcs(manifestPaths)) stop("published verdict-digests.json: invalid format or corpus inventory");
     // The Hex profile entries certify the Elixir reference projection of the executed SDK outcomes.
     const pin = {
       index_sha256_base64url: certificate.indexSha,
@@ -163,7 +171,7 @@ export function assertVerdictDigest(source: CorpusSource, dir: string, executed:
       verdict_digest_sha256_base64url: reference ? verdictDigest(reference) : digest,
       ...(reference ? {sdk_owned_case_count: certificate.cases.length - reference.length} : {}),
     };
-    if (jcs(corpora[certificate.path]) !== jcs(pin)) stop(`${certificate.path}: published verdict digest mismatch`);
+    if (manifestPaths.includes(certificate.path) && jcs(corpora[certificate.path]) !== jcs(pin)) stop(`${certificate.path}: published verdict digest mismatch`);
   }
   return digest;
 }

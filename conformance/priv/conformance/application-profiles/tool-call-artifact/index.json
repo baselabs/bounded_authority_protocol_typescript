@@ -1,0 +1,20 @@
+{
+  "case_count": 745,
+  "files": [
+    {
+      "bytes": 562074,
+      "path": "cases.json",
+      "sha256": "c0f8aad4099cd578294965b1bec66d1872ae90501a21eb43cec11a382b40bb17"
+    },
+    {
+      "bytes": 301747,
+      "path": "raw-frames.bin",
+      "sha256": "35676aa03eb9335bdfc6379edd28059c24560fba6c78f137a537a6b7520f9cde"
+    }
+  ],
+  "format": "bap-tool-call-artifact/1",
+  "profile": "io.bounded-authority/mcp-tool-call",
+  "revision": "2026-07-28",
+  "source_schema_sha256": "ef70b61f99b6d2e5e3b46863822eab08dff6a45bedc7a08914e0e5b133f40203",
+  "valid_count": 111
+}
