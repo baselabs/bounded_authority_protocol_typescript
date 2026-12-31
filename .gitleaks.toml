@@ -57,6 +57,14 @@ regexes = [
 ]
 
 [[allowlists]]
+description = "Key-transition verifier selected by contract major, a function reference"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+paths = ['''^src/evidence_archive\.ts$''']
+regexes = ['''^v2\.verifyKeyTransition : v3\.verifyKeyTransition;$''']
+
+[[allowlists]]
 description = "Public corpus JWT fixtures bound to an immutable protocol artifact and indexed hashes"
 condition = "AND"
 targetRules = ["jwt"]
