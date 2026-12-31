@@ -103,7 +103,10 @@ export function expectedOutcome(path: string, file: string, c: Record<string, un
     jcs(value); return value;
   }
   let members: string[];
-  if (path === catalogue["offline-grant"] || path === catalogue["consumption-record"]) {
+  if (path === catalogue["delegated-grant"] || path === catalogue["budget-assertion"]) {
+    members = path === catalogue["budget-assertion"] ? ["decode", "verify"] : file === "decode.json" ? ["decode"] : ["verify"];
+    if (members.some(key => typeof c[key] !== "boolean")) stop(`${c.id}: invalid delegation or budget outcome`);
+  } else if (path === catalogue["offline-grant"] || path === catalogue["consumption-record"]) {
     members = ["decode", path === catalogue["offline-grant"] ? "verify" : "check"];
     if (members.some(name => typeof c[name] !== "boolean")) stop(`${c.id}: invalid grant or record outcomes`);
   } else if (path === catalogue["local-loopback-http"] && file === "profile.json") {
@@ -189,6 +192,9 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       : path === catalogue["signed-response-http"] ? Number(index.response_cases) + Number(index.body_digest_cases)
       : path === catalogue["detached-artifact"] || path === catalogue["permission-answer"] ? Number(index.proof_cases) + Number(index.digest_cases)
       : path === catalogue["offline-grant"] ? 72
+      : path === catalogue["offline-chain"] ? 12
+      : path === catalogue["delegated-grant"] ? 90
+      : path === catalogue["budget-assertion"] ? 87
       : path === catalogue["consumption-record"] ? 31
       : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
     if (!Number.isSafeInteger(total) || cases.length !== total) stop(`${path}: total case count mismatch`);

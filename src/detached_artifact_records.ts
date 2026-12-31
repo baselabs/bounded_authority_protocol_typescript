@@ -9,6 +9,7 @@ import { assert, trying, type Result } from "./error.js";
 import { framed } from "./digest_frames.js";
 import { jcsEncode } from "./jcs.js";
 import { strUtf8, utf8Str, type Tagged } from "./json.js";
+import { assertFactFields } from "./redact.js";
 import { REQUEST_PREFIX } from "./v2.js";
 
 const RECOVERY = strUtf8("BAP-ARTIFACT-PROOF\0RECOVERY\0");
@@ -81,14 +82,7 @@ export interface IngestionRecord {
 }
 
 function validateFacts(facts: ArtifactFacts, b: Bounds): void {
-  object(facts);
-  const hooks: readonly PropertyKey[] = ["toJSON", "toString", Symbol.toPrimitive, Symbol.for("nodejs.util.inspect.custom")];
-  const keys = Reflect.ownKeys(facts).filter(name => {
-    const field = Object.getOwnPropertyDescriptor(facts, name);
-    return !hooks.includes(name) || field?.enumerable !== false || typeof field.value !== "function";
-  });
-  assert(keys.length === FACT_FIELDS.length && keys.every(name => typeof name === "string" && FACT_FIELDS.includes(name)),
-    "artifact record: facts shape");
+  assertFactFields(facts, FACT_FIELDS);
   assert(facts.version === 2 && facts.authorization === "not_evaluated", "artifact record: facts markers");
   for (const id of [facts.issuer, facts.grantId, facts.matchedAudience, facts.proofId]) identifier(id, b);
   invocationId(facts.invocationId);

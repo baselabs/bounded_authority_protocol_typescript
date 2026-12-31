@@ -297,7 +297,8 @@ function validateListSelector(selector: ListSelector, bounds: Bounds, ranges: bo
 
 // Both operands have passed JCS validation. Compare within those bounds without generating a
 // second, larger tagged projection of the same value.
-function sameValue(left: Tagged, right: Tagged): boolean {
+/** @internal */
+export function sameValue(left: Tagged, right: Tagged): boolean {
   switch (left.t) {
     case "null": return right.t === "null";
     case "bool": return right.t === "bool" && left.v === right.v;

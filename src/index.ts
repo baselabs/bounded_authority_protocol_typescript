@@ -196,6 +196,12 @@ export * as toolCallArtifact from "./tool_call_artifact.js";
 /** Canonical major-2 offline grant verification and signed offline limits. */
 export * as offlineGrant from "./offline_grant.js";
 
+/** Holder-signed attenuation with fresh issuer withdrawal evidence. */
+export * as delegation from "./delegation.js";
+
+/** Issuer-signed cumulative spend and constrained delegation accounting. */
+export * as budgetAssertion from "./budget_assertion.js";
+
 /** Typed projection and canonical artifact encoding for schema-resolved queries. */
 export * as queryProjection from "./query_projection.js";
 

@@ -1,4 +1,4 @@
-import { fail } from "./error.js";
+import { assert, fail } from "./error.js";
 
 // The facts protocol, as the Elixir reference implements it (spec/bap-v1.md: "Facts are value-bearing
 // and redacted, with fixed redacted rendering and no generic encoder, string, or enumeration
@@ -30,6 +30,17 @@ export function redacted<T extends object>(fields: T, module: string): T {
     [Symbol.toPrimitive]: hidden(refuse("primitive conversion")),
   });
   return Object.freeze(fields);
+}
+
+/** @internal */
+export function assertFactFields(facts: unknown, fields: readonly string[]): void {
+  assert(facts !== null && typeof facts === "object" && !Array.isArray(facts), "facts: object");
+  const hooks: readonly PropertyKey[] = ["toJSON", "toString", Symbol.toPrimitive, INSPECT];
+  const keys = Reflect.ownKeys(facts).filter(name => {
+    const field = Object.getOwnPropertyDescriptor(facts, name);
+    return !hooks.includes(name) || field?.enumerable !== false || typeof field.value !== "function";
+  });
+  assert(keys.length === fields.length && keys.every(name => typeof name === "string" && fields.includes(name)), "facts: closed members");
 }
 
 // Redacted inspection only, for a decoded (not verified) value that the Elixir reference also

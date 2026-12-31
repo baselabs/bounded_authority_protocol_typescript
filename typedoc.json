@@ -67,6 +67,8 @@
     "docs/how-to/verify-across-runtimes.md",
     "docs/how-to/verify-an-offline-grant.md",
     "docs/how-to/verify-an-offline-chain.md",
+    "docs/how-to/verify-a-delegation.md",
+    "docs/how-to/verify-a-budget-assertion.md",
     "docs/how-to/verify-a-detached-artifact.md",
     "docs/how-to/verify-a-holder.md",
     "docs/how-to/verify-a-permission-answer.md",

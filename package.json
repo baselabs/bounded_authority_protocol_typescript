@@ -109,6 +109,8 @@
     "conformance:permission-answer": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_permission_answer.ts",
     "conformance:query-projection": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_query_projection.ts",
     "conformance:consumption-record": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_consumption_record.ts",
+    "conformance:delegated-grant": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_delegated_grant.ts",
+    "conformance:budget-assertion": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_budget_assertion.ts",
     "conformance:offline-chain": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_offline_chain.ts",
     "conformance:offline-grant": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_offline_grant.ts",
     "conformance:detached-artifact": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_detached_artifact.ts",
