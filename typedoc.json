@@ -68,6 +68,7 @@
     "docs/how-to/verify-an-offline-grant.md",
     "docs/how-to/verify-a-detached-artifact.md",
     "docs/how-to/verify-a-holder.md",
+    "docs/how-to/verify-a-permission-answer.md",
     "docs/how-to/verify-a-signed-response.md",
     "docs/how-to/verify-package.md",
     "docs/how-to/verify-primitives.md",

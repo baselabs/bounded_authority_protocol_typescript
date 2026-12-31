@@ -6,6 +6,7 @@ import { artifactHash, invocationId, operation, shape } from "./detached_artifac
 import { canonicalRequestBytes } from "./digest.js";
 import { sha256, sha256Concat } from "./ed25519.js";
 import { assert, trying, type Result } from "./error.js";
+import { framed } from "./digest_frames.js";
 import { jcsEncode } from "./jcs.js";
 import { strUtf8, utf8Str, type Tagged } from "./json.js";
 import { REQUEST_PREFIX } from "./v2.js";
@@ -103,26 +104,11 @@ function validateFacts(facts: ArtifactFacts, b: Bounds): void {
     "artifact record: facts times");
 }
 
-function uint64(value: number): Uint8Array {
-  assert(Number.isSafeInteger(value) && value >= 0, "artifact record: length");
-  const bytes = new Uint8Array(8);
-  new DataView(bytes.buffer).setBigUint64(0, BigInt(value));
-  return bytes;
-}
-
 function int64(value: number, b: Bounds): Uint8Array {
   integer(value, b);
   const bytes = new Uint8Array(8);
   new DataView(bytes.buffer).setBigInt64(0, BigInt(value));
   return bytes;
-}
-
-function framed(parts: readonly Uint8Array[], wrap = false): Uint8Array[] {
-  const total = parts.reduce((length, part) => length + part.length + 8, 0);
-  assert(Number.isSafeInteger(total), "artifact record: frame size");
-  const frames = wrap ? [uint64(total)] : [];
-  for (const part of parts) frames.push(uint64(part.length), part);
-  return frames;
 }
 
 function canonical(members: RecoveryMembers, b: Bounds): Uint8Array {

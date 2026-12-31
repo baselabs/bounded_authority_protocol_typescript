@@ -106,6 +106,7 @@
     "conformance:holder-admission": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_holder_admission.ts",
     "conformance:tool-call-artifact": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_tool_call_artifact.ts",
     "conformance:detached-artifact-digests": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_detached_artifact_digests.ts",
+    "conformance:permission-answer": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_permission_answer.ts",
     "conformance:query-projection": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_query_projection.ts",
     "conformance:consumption-record": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_consumption_record.ts",
     "conformance:offline-grant": "node --import tsx/esm --import ./test/support/register-source.mjs conformance/run_offline_grant.ts",

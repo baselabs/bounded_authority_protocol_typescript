@@ -13,6 +13,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Verify a holder’s selected permission answer against the session and pending request.
 - Project schema-resolved queries into typed arguments and canonical query artifacts.
 - Check signed consumption records against an independent journal.
 - Verify major-2 offline grants and read their signed use limits and counter scope.

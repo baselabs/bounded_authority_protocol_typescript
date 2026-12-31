@@ -192,3 +192,6 @@ export * as offlineGrant from "./offline_grant.js";
 
 /** Typed projection and canonical artifact encoding for schema-resolved queries. */
 export * as queryProjection from "./query_projection.js";
+
+/** Signed permission answers bound to the pending request, session, and option. */
+export * as permissionAnswer from "./permission_answer.js";

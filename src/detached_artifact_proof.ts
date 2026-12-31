@@ -1,22 +1,19 @@
 import { digestEqual } from "#crypto";
 import { base64urlEncode } from "./base64url.js";
-import { coerceBounds, MAXIMUM_BOUNDS, resolve, type Bounds } from "./bounds.js";
-import { assembleSegments, parseCompact, scanCompact, type SigningInput } from "./compact.js";
-import { bytes, digest, exact, identifier, int, integer, kid, object, string } from "./content_assertion_stages.js";
-import { artifactHash, invocationId, operation, shape } from "./detached_artifact_fields.js";
-import { acceptablePublicKey, sha256, verifyStrict } from "./ed25519.js";
+import { coerceBounds, MAXIMUM_BOUNDS, type Bounds } from "./bounds.js";
+import type { SigningInput } from "./compact.js";
+import { digest, string } from "./content_assertion_stages.js";
+import { artifactHash, operation, shape } from "./detached_artifact_fields.js";
 import { assert, trying, type Result } from "./error.js";
 import type { EnvelopeFacts } from "./facts.js";
 import type { ExpectedHolder, ExpectedInvocation, HolderAdmission } from "./holder_admission.js";
 import { admitArtifact, bindArtifactRequest, classifyArtifactRequest } from "./holder_admission_context.js";
-import { jcsEncode } from "./jcs.js";
-import { jsonDecode, strUtf8, utf8Str, type Tagged } from "./json.js";
-import { jwkDecodePublic, jwkEncodePublic, publicKeyThumbprintRaw } from "./jwk.js";
+import { strUtf8 } from "./json.js";
 import { redactedInspection } from "./redact.js";
-import { requestDigest, standardGrant, verifyParsedGrant, type ProofProducer } from "./v2.js";
+import { standardGrant, verifyParsedGrant, type ProofProducer } from "./v2.js";
+import { assembleV2Proof, buildV2Proof, invocationDigest, parseV2Proof, validateHolder, verifyHolderProof } from "./v2_holder_proof.js";
 
 const TYPE = "ba+artifact-proof";
-const CLAIMS = ["v", "jti", "iat", "ba_inv", "ba_op", "ath", "ba_req", "ba_art", "ba_art_f"];
 const HOLDER = ["trustedIssuer", "issuer", "audience", "evaluationTime", "clockSkew", "proofMaxAge", "nonce", "artifactDigest", "artifactFormat"];
 const INVOCATION = ["invocationId", "operation", "castArguments"];
 const PRODUCER = ["holderPublicKey", "proofId", "issuedAt", "grantCompact", "artifactDigest", "artifactFormat", ...INVOCATION];
@@ -115,79 +112,19 @@ export type ArtifactRequestClassification = Result<ArtifactFacts> | {
   readonly outside: OutsideFacts;
 };
 
-function nonce(value: unknown, b: Bounds): asserts value is string {
-  assert(typeof value === "string" && value.length > 0 && value.length <= resolve(b, "nonce_bytes"), "detached artifact: nonce");
-  const raw = strUtf8(value);
-  assert(utf8Str(raw) === value && raw.length <= resolve(b, "nonce_bytes"), "detached artifact: nonce bytes");
-}
-
-function invocationDigest(expected: ExpectedInvocation, b: Bounds): Uint8Array {
-  invocationId(expected.invocationId);
-  operation(expected.operation, b);
-  jcsEncode(expected.castArguments, b);
-  const hash = requestDigest(expected.operation, expected.castArguments, b);
-  assert(hash.ok, "detached artifact: request digest");
-  return hash.value;
-}
-
 function parseProof(proof: Uint8Array, b: Bounds) {
-  assert(proof instanceof Uint8Array, "detached artifact: proof bytes");
-  scanCompact(proof, b);
-  assert(resolve(b, "decoded_segment_bytes") >= 64, "detached artifact: signature segment bound");
-  const segments = parseCompact(proof, b);
-  const header = exact(jsonDecode(segments.protectedBytes, b), ["alg", "typ", "jwk"]);
-  assert(string(header.v.get("typ")) === TYPE && string(header.v.get("alg")) === "EdDSA", "detached artifact: proof profile");
-  const jwk = header.v.get("jwk")!;
-  const key = jwkDecodePublic(jcsEncode(jwk, b), b);
-  assert(key.ok, "detached artifact: public holder JWK");
-  const decoded = jsonDecode(segments.payloadBytes, b);
-  const hasNonce = decoded.t === "object" && decoded.v.has("nonce");
-  const payload = exact(decoded, hasNonce ? [...CLAIMS, "nonce"] : CLAIMS).v;
-  assert(int(payload.get("v")) === 2, "detached artifact: wire major");
-  const proofId = string(payload.get("jti"));
-  identifier(proofId, b);
-  const invocation = string(payload.get("ba_inv"));
-  invocationId(invocation);
-  const name = string(payload.get("ba_op"));
-  const format = string(payload.get("ba_art_f"));
-  operation(name, b);
-  operation(format, b);
+  const { segments, claims, payload } = parseV2Proof(proof, b, TYPE, ["ba_art", "ba_art_f"], false);
   const artifactDigest = digest(payload.get("ba_art"));
+  const artifactFormat = string(payload.get("ba_art_f"));
   artifactHash(artifactDigest);
-  const proofNonce = hasNonce ? string(payload.get("nonce")) : null;
-  if (proofNonce !== null) nonce(proofNonce, b);
-  const claims: DecodedProof = {
-    version: 2, proofId, issuedAt: int(payload.get("iat")), nonce: proofNonce, invocationId: invocation, operation: name,
-    grantHash: digest(payload.get("ath")), requestHash: digest(payload.get("ba_req")), holderPublicKey: key.value,
-    holderThumbprint: publicKeyThumbprintRaw(key.value), artifactDigest, artifactFormat: format, verification: "not_evaluated",
-  };
-  return { segments, claims };
+  operation(artifactFormat, b);
+  return { segments, claims: { ...claims, artifactDigest, artifactFormat } };
 }
 
-function validateHolder(expected: ExpectedArtifactHolder, b: Bounds): void {
-  const issuer = expected.trustedIssuer;
-  shape(issuer, ["keyId", "publicKey"]);
-  kid(issuer.keyId, b);
-  assert(!/[^A-Za-z0-9._~-]/.test(issuer.keyId), "detached artifact: key id");
-  bytes(issuer.publicKey, 32);
-  assert(acceptablePublicKey(issuer.publicKey), "detached artifact: trusted key");
+function validateArtifactHolder(expected: ExpectedArtifactHolder, b: Bounds): void {
   artifactHash(expected.artifactDigest);
   operation(expected.artifactFormat, b);
-  identifier(expected.issuer, b);
-  identifier(expected.audience, b);
-  assert(Number.isSafeInteger(expected.evaluationTime), "detached artifact: evaluation time");
-  assert(Number.isInteger(expected.clockSkew) && expected.clockSkew >= 0 && expected.clockSkew <= resolve(b, "clock_skew"),
-    "detached artifact: skew");
-  assert(Number.isInteger(expected.proofMaxAge) && expected.proofMaxAge > 0 && expected.proofMaxAge <= resolve(b, "proof_max_age"),
-    "detached artifact: proof maximum age");
-  object(expected.nonce);
-  if (expected.nonce.kind === "required") {
-    shape(expected.nonce, ["kind", "value"]);
-    nonce(expected.nonce.value, b);
-  } else {
-    shape(expected.nonce, ["kind"]);
-    assert(expected.nonce.kind === "not_required", "detached artifact: nonce mode");
-  }
+  validateHolder(expected, b);
 }
 
 function authenticate(grant: Uint8Array, proof: Uint8Array, expected: ExpectedArtifactHolder, bounds: Bounds, parseGrant = standardGrant) {
@@ -195,17 +132,9 @@ function authenticate(grant: Uint8Array, proof: Uint8Array, expected: ExpectedAr
   const parsed = parseGrant(grant, bounds);
   const verified = verifyParsedGrant(parsed, expected.trustedIssuer, expected, bounds);
   const { segments, claims } = parseProof(proof, bounds);
-  scanCompact(grant, bounds);
-  const grantHash = sha256(grant);
-  assert(digestEqual(claims.grantHash, grantHash) && digestEqual(claims.holderThumbprint, verified.holderThumbprint) &&
-    digestEqual(claims.artifactDigest, expected.artifactDigest) && claims.artifactFormat === expected.artifactFormat,
+  assert(digestEqual(claims.artifactDigest, expected.artifactDigest) && claims.artifactFormat === expected.artifactFormat,
     "detached artifact: proof target bindings");
-  const { evaluationTime, clockSkew, proofMaxAge } = expected;
-  assert(claims.issuedAt >= evaluationTime - proofMaxAge - clockSkew && claims.issuedAt <= evaluationTime + clockSkew,
-    "detached artifact: proof freshness");
-  const challenge = expected.nonce.kind === "required" ? expected.nonce.value : null;
-  assert(claims.nonce === challenge, "detached artifact: nonce binding");
-  assert(verifyStrict(segments.signingInput, segments.signature, claims.holderPublicKey), "detached artifact: holder signature");
+  verifyHolderProof(grant, segments, claims, verified, expected, bounds);
   const { issuer, grantId, issuerKeyFingerprint, holderThumbprint, matchedAudience, issuedAt, notBefore, expiresAt } = verified;
   const facts: ArtifactFacts = {
     version: 2, issuer, grantId, issuerKeyFingerprint, holderThumbprint, matchedAudience,
@@ -216,8 +145,6 @@ function authenticate(grant: Uint8Array, proof: Uint8Array, expected: ExpectedAr
   return { facts, operations: parsed.operations, bounds, holderPublicKey: claims.holderPublicKey };
 }
 
-const text = (value: string): Tagged => ({ t: "string", v: strUtf8(value) });
-const encoded = (value: Uint8Array): Tagged => ({ t: "string", v: base64urlEncode(value) });
 
 /**
  * Produces the exact JWS segments for externally signing an artifact proof.
@@ -233,35 +160,12 @@ export function proofSigningInput(proof: Proof, bounds: Bounds = MAXIMUM_BOUNDS)
   return trying(() => {
     shape(proof, PRODUCER, "nonce");
     const b = coerceBounds(bounds);
-    bytes(proof.holderPublicKey, 32);
-    const jwk = jsonDecode(jwkEncodePublic(proof.holderPublicKey, b), b);
-    identifier(proof.proofId, b);
-    integer(proof.issuedAt, b);
     artifactHash(proof.artifactDigest);
     operation(proof.artifactFormat, b);
-    assert(proof.grantCompact instanceof Uint8Array, "detached artifact: grant bytes");
-    scanCompact(proof.grantCompact, b);
-    const request = invocationDigest(proof, b);
-    const header = jcsEncode({ t: "object", v: new Map([["alg", text("EdDSA")], ["typ", text(TYPE)], ["jwk", jwk]]) }, b);
-    const claims = new Map<string, Tagged>([
-      ["v", { t: "int", v: 2 }], ["jti", text(proof.proofId)], ["iat", { t: "int", v: proof.issuedAt }],
-      ["ba_inv", text(proof.invocationId)], ["ba_op", text(proof.operation)], ["ath", encoded(sha256(proof.grantCompact))],
-      ["ba_req", encoded(request)], ["ba_art", encoded(proof.artifactDigest)], ["ba_art_f", text(proof.artifactFormat)],
+    return buildV2Proof(proof, b, TYPE, "detached_artifact_proof", [
+      ["ba_art", { t: "string", v: base64urlEncode(proof.artifactDigest) }],
+      ["ba_art_f", { t: "string", v: strUtf8(proof.artifactFormat) }],
     ]);
-    if (proof.nonce !== undefined) {
-      nonce(proof.nonce, b);
-      claims.set("nonce", text(proof.nonce));
-    }
-    const payload = jcsEncode({ t: "object", v: claims }, b);
-    jsonDecode(header, b);
-    jsonDecode(payload, b);
-    assert(header.length <= resolve(b, "decoded_segment_bytes") && payload.length <= resolve(b, "decoded_segment_bytes"),
-      "detached artifact: decoded segment bound");
-    const protectedSegment = base64urlEncode(header);
-    const payloadSegment = base64urlEncode(payload);
-    assert(Math.max(protectedSegment.length, payloadSegment.length, 86) <= resolve(b, "encoded_segment_bytes") &&
-      protectedSegment.length + payloadSegment.length + 88 <= resolve(b, "compact_bytes"), "detached artifact: compact bound");
-    return { kind: "detached_artifact_proof", protectedSegment, payloadSegment };
   });
 }
 
@@ -277,17 +181,10 @@ export function proofSigningInput(proof: Proof, bounds: Bounds = MAXIMUM_BOUNDS)
  */
 export function assembleCompact(input: SigningInput, signature: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS): Result<Uint8Array> {
   return trying(() => {
-    shape(input, ["kind", "protectedSegment", "payloadSegment"]);
     const b = coerceBounds(bounds);
-    assert(input.kind === "detached_artifact_proof" && input.protectedSegment instanceof Uint8Array &&
-      input.payloadSegment instanceof Uint8Array, "detached artifact: signing input");
-    bytes(signature, 64);
-    assert(Math.max(input.protectedSegment.length, input.payloadSegment.length, 86) <= resolve(b, "encoded_segment_bytes") &&
-      input.protectedSegment.length + input.payloadSegment.length + 88 <= resolve(b, "compact_bytes"), "detached artifact: compact bound");
-    const compact = assembleSegments(input, signature);
-    assert(compact.ok, "detached artifact: assembly");
-    parseProof(compact.value, b);
-    return compact.value;
+    const compact = assembleV2Proof(input, signature, b, "detached_artifact_proof");
+    parseProof(compact, b);
+    return compact;
   });
 }
 
@@ -326,7 +223,7 @@ export function checkEnvelopeForGrantProfile(grant: Uint8Array, proof: Uint8Arra
   return trying(() => {
     shape(expected, [...HOLDER, ...INVOCATION], "bounds");
     const bounds = coerceBounds(expected.bounds === undefined ? MAXIMUM_BOUNDS : expected.bounds);
-    validateHolder(expected, bounds);
+    validateArtifactHolder(expected, bounds);
     const requestHash = invocationDigest(expected, bounds);
     const result = bindArtifactRequest(authenticate(grant, proof, expected, bounds, parseGrant), expected, requestHash);
     assert(result.ok, "detached artifact: grant operation or selector");
@@ -349,7 +246,7 @@ export function verifyHolder(grant: Uint8Array, proof: Uint8Array, expected: Exp
   return trying(() => {
     shape(expected, HOLDER, "bounds");
     const bounds = coerceBounds(expected.bounds === undefined ? MAXIMUM_BOUNDS : expected.bounds);
-    validateHolder(expected, bounds);
+    validateArtifactHolder(expected, bounds);
     return admitArtifact(authenticate(grant, proof, expected, bounds));
   });
 }

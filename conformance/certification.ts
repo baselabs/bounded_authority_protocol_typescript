@@ -88,6 +88,11 @@ function queryOutcome(value: unknown): unknown {
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
   if (path === catalogue["query-projection"]) return queryOutcome(c.expected);
+  if (path === catalogue["permission-answer"] && file === "digest-cases.json") {
+    const members = ["digest", "canonical_request", "preimage"];
+    if (members.some(name => typeof c[name] !== "string")) stop(`${c.id}: invalid permission digest outcome`);
+    return Object.fromEntries(members.map(name => [name, c[name]]));
+  }
   if (path === catalogue["detached-artifact-digests"]) return artifactDigestOutcome(file, c);
   if (Object.hasOwn(c, "expected")) {
     const value = path === catalogue["holder-admission"] ? holderOutcome(c.expected) : c.expected;
@@ -178,7 +183,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       ?? index.total_cases ?? index.case_count ?? (candidate ? files.reduce((n, f) => n + (f.cases ?? 0), 0) : undefined) ?? (path === catalogue["local-loopback-http"] ? Number(index.proof_cases) + Number(index.uri_cases)
       : path === catalogue["role-attestation"] ? index.attestation_cases
       : path === catalogue["signed-response-http"] ? Number(index.response_cases) + Number(index.body_digest_cases)
-      : path === catalogue["detached-artifact"] ? Number(index.proof_cases) + Number(index.digest_cases)
+      : path === catalogue["detached-artifact"] || path === catalogue["permission-answer"] ? Number(index.proof_cases) + Number(index.digest_cases)
       : path === catalogue["offline-grant"] ? 72
       : path === catalogue["consumption-record"] ? 31
       : Number(index.assertion_cases) + Number(index.digest_cases) + Number(index.successor_cases));
@@ -187,6 +192,10 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     if (path === catalogue["local-loopback-http"]) { checkCount("uri_cases", ["profile.json"]); checkCount("proof_cases", ["proof-cases.json"]); }
     if (path === catalogue["role-attestation"]) checkCount("attestation_cases", ["attestation-cases.json"]);
     if (path === catalogue["content-assertion"]) { checkCount("assertion_cases", ["assertion-structure-cases.json", "assertion-verification-cases.json"]); checkCount("digest_cases", ["digest-cases.json"]); checkCount("successor_cases", ["successor-cases.json"]); }
+    if (path === catalogue["permission-answer"]) {
+      checkCount("proof_cases", files.filter(file => file.path.startsWith("proof-cases-")).map(file => file.path));
+      checkCount("digest_cases", ["digest-cases.json"]);
+    }
     if (path === catalogue["detached-artifact"]) {
       checkCount("proof_cases", ["proof-cases.json", "proof-edge-cases.json"]);
       checkCount("digest_cases", ["digest-cases.json"]);
