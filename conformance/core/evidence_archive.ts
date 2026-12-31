@@ -59,6 +59,7 @@ export const core: Core = {
       cache.set(name, verified.value);
       return verified.value;
     }
+    const failures: string[] = [];
     let inventories = 0, pages = 0;
     const verdicts = certificate.cases.map((entry): VerdictEntry => {
       const row = entry.data as unknown as Row;

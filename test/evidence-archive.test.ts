@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { contentAssertion, evidenceArchive, publicKeyThumbprintRaw, strUtf8, v2, v3, type Result, type SigningInput } from "../src/index.js";
 
 const refused = { ok: false };
-const zero = new Uint8Array(32);
+const zero: Uint8Array = new Uint8Array(32);
 const profile = "io.bounded-authority/evidence-archive";
 const raw = (key: KeyObject, major: 2 | 3) => {
   const jwk = key.export({ format: "jwk" });

@@ -38,19 +38,20 @@ function credentials() {
   assert.ok(grantInput.ok);
   const grant = v2.assembleCompact(grantInput.value, sign(null, message(grantInput.value), issuer.privateKey));
   assert.ok(grant.ok);
+  const grantCompact = grant.value;
   function proofFor(count: number) {
     const content = { arguments: { _meta: "tool data", count }, name: operation, requestState: "state" };
     const digest = detachedArtifact.artifactDigest(strUtf8(JSON.stringify(content)));
     assert.ok(digest.ok);
     const input = detachedArtifact.proofSigningInput({ holderPublicKey, proofId: "proof-1", issuedAt: 12, invocationId, operation,
-      grantCompact: grant.value, castArguments: jsonDecode(strUtf8(JSON.stringify(content.arguments))), artifactDigest: digest.value,
+      grantCompact, castArguments: jsonDecode(strUtf8(JSON.stringify(content.arguments))), artifactDigest: digest.value,
       artifactFormat: format });
     assert.ok(input.ok);
     const proof = detachedArtifact.assembleCompact(input.value, sign(null, message(input.value), holder.privateKey));
     assert.ok(proof.ok);
     return proof.value;
   }
-  return { issuer: raw(issuer.publicKey), grant: grant.value, proofFor };
+  return { issuer: raw(issuer.publicKey), grant: grantCompact, proofFor };
 }
 
 test("canonical tool preparation feeds a real detached envelope and keeps the signed projections", () => {

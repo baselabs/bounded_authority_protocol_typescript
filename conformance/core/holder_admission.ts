@@ -116,8 +116,9 @@ function runVector(row: Vector, id: string, failures: string[]) {
     const bytes = strUtf8(row.frame.replace("GRANT_COMPACT", compactGrant).replace("PROOF_COMPACT", compactProof));
     const prepared = toolCallArtifact.prepare(bytes, { artifactFormat, operation: invocation.operation,
       requiredCapabilities: [], transitMetadataKeys: [] });
+    const quantity = prepared.ok ? prepared.value.castArguments.v.get("quantity") : undefined;
     if (!prepared.ok || base64url(prepared.value.artifactDigest) !== row.holder.artifact_digest ||
-      prepared.value.castArguments.v.get("quantity")?.t !== "int" || prepared.value.castArguments.v.get("quantity")?.v !== 3) {
+      quantity?.t !== "int" || quantity.v !== 3) {
       throw new CoreAbort(corpus, `${id}: tool-call preparation differs`);
     }
     const value = prepared.value;
