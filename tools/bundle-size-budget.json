@@ -1,5 +1,5 @@
 {
-  "note": "Budgets = the first measurement (October 13, 2026: esbuild 0.28.2, platform browser, minified ESM, gzip level 9, over dist/src/index.js of 0.7.0 with @noble/ed25519 3.2.0, @noble/curves 2.4.0, @noble/hashes 2.4.0) plus 10%, rounded up.",
+  "note": "Budgets = the first measurement (October 13, 2026: esbuild 0.28.2, platform browser, minified ESM, gzip level 9, over dist/src/index.js of 0.7.0 with @noble/ed25519 3.2.0, @noble/curves 2.4.0, @noble/hashes 2.4.0) plus 10%, rounded up. The root budget was reset on December 31, 2026 to the 3.1.0 measurement (464461 minified, 158760 gzip) plus 10%, because 3.1.0 adds the protocol 2.1.0 profiles; the other two budgets are unchanged.",
   "first_measurement": {
     "root (every export)": {
       "min": 263056,
@@ -16,8 +16,8 @@
   },
   "budgets": {
     "root (every export)": {
-      "min": 289362,
-      "gzip": 77435
+      "min": 510908,
+      "gzip": 174636
     },
     "{ v3 }": {
       "min": 132905,
