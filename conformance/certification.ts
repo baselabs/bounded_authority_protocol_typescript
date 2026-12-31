@@ -69,8 +69,25 @@ function artifactDigestOutcome(file: string, entry: Record<string, unknown>): un
   return material === undefined ? { verdict: expected.verdict } : { verdict: expected.verdict, digest: material.digest_base64url };
 }
 
+function queryOutcome(value: unknown): unknown {
+  const expected = value as Record<string, unknown>;
+  if (expected.verdict !== "valid") return { verdict: expected.verdict };
+  const artifact = expected.artifact as Record<string, unknown>;
+  const configured = expected.configured_request as Record<string, unknown>;
+  return {
+    verdict: "valid", projection: (expected.projection_jcs_hex_chunks as string[]).join(""),
+    artifact: artifact.verdict === "valid" ? {
+      verdict: "valid", bytes: (expected.artifact_base64url_chunks as string[]).join(""), digest: expected.artifact_digest_base64url,
+    } : { verdict: "invalid" },
+    request: configured.verdict === "valid" ? {
+      verdict: "valid", digest: configured.digest_base64url, preimage: (configured.preimage_hex_chunks as string[]).join(""),
+    } : { verdict: "invalid" },
+  };
+}
+
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
+  if (path === catalogue["query-projection"]) return queryOutcome(c.expected);
   if (path === catalogue["detached-artifact-digests"]) return artifactDigestOutcome(file, c);
   if (Object.hasOwn(c, "expected")) {
     const value = path === catalogue["holder-admission"] ? holderOutcome(c.expected) : c.expected;
@@ -125,7 +142,8 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
       if ((major ? hash64(bytes) : hashHex(bytes)) !== (major ? f.sha256_base64url : f.sha256)) stop(`${path}/${f.path}: recorded digest mismatch`);
       let records: Record<string, unknown>[] = [];
       const isArtifactCase = f.path.startsWith("recovery-cases-") || f.path.startsWith("ingestion-cases-");
-      if (f.path.endsWith(".json") && (path !== catalogue["detached-artifact-digests"] || isArtifactCase)) {
+      const isQueryRelation = path === catalogue["query-projection"] && f.path === "relations.json";
+      if (f.path.endsWith(".json") && !isQueryRelation && (path !== catalogue["detached-artifact-digests"] || isArtifactCase)) {
         const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
         // The typed corpus distinguishes numbers written with float lexemes from integer inputs.
         const doc: unknown = candidate ? JSON.parse(text, (_key, value: unknown, context?: {source?: string}) => {

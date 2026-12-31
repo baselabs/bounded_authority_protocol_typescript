@@ -32,4 +32,6 @@ import { core as offlineGrant } from "./offline_grant.js";
 
 import { core as consumptionRecord } from "./consumption_record.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord];
+import { core as queryProjection } from "./query_projection.js";
+
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection];

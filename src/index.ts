@@ -189,3 +189,6 @@ export * as toolCallArtifact from "./tool_call_artifact.js";
 
 /** Canonical major-2 offline grant verification and signed offline limits. */
 export * as offlineGrant from "./offline_grant.js";
+
+/** Typed projection and canonical artifact encoding for schema-resolved queries. */
+export * as queryProjection from "./query_projection.js";
