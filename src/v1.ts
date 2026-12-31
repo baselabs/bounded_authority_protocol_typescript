@@ -1451,6 +1451,15 @@ export interface EncodedConsumptionEntry {
  * ```
  */
 export function encodeConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds): Result<EncodedConsumptionEntry> {
+  return encodeEntry(entry, false, bounds);
+}
+
+/** Encodes a major-1 consumption row with the canonical signed offline marker. @category Chains and archives */
+export function encodeOfflineConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds): Result<EncodedConsumptionEntry> {
+  return encodeEntry(entry, true, bounds);
+}
+
+function encodeEntry(entry: ConsumptionEntry, offline: boolean, bounds?: Bounds): Result<EncodedConsumptionEntry> {
   return trying(() => {
     closedShape([entry, bounds], [{ fields: { chainId: "str", sequence: "int", previousHash: "bytes", commitment: "bytes" } }, SHAPE_BOUNDS_OPT]);
     const b = bounds ?? MAXIMUM_BOUNDS;
@@ -1463,7 +1472,7 @@ export function encodeConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds)
     // Genesis invariant (consumption_chain.ex:123 validate_entry): sequence 1 requires the
     // all-zero predecessor. The verifier re-checks this, but the producer must reject pre-signing.
     if (entry.sequence === 1 && !bytesEqual(entry.previousHash, DEFAULT_HASH)) fail("encode_consumption_entry: genesis predecessor");
-    const rowBytes = canonicalRowBytesFromId(chainIdBytes, entry.sequence, entry.previousHash, entry.commitment, b);
+    const rowBytes = canonicalRowBytesFromId(chainIdBytes, entry.sequence, entry.previousHash, entry.commitment, b, offline);
     if (rowBytes.length > resolve(b, "chain_row_bytes" as MaximaKey)) fail("encode_consumption_entry: chain_row_bytes");
     const hash = sha256(ROW_PREFIX, rowBytes);
     return { bytes: rowBytes, hash };
@@ -1474,7 +1483,7 @@ export function encodeConsumptionEntry(entry: ConsumptionEntry, bounds?: Bounds)
 // produces EXACTLY the bytes the producer emits and the chain hash is computed over). Two entry
 // points: the producer works from the chain_id UTF-8 bytes it already validated; the verifier works
 // from the decoded chain_id string (re-encoding it to bytes). Both must agree byte-for-byte.
-function canonicalRowBytesFromId(chainIdBytes: Uint8Array, sequence: number, previousHash: Uint8Array, commitment: Uint8Array, b: Bounds): Uint8Array {
+function canonicalRowBytesFromId(chainIdBytes: Uint8Array, sequence: number, previousHash: Uint8Array, commitment: Uint8Array, b: Bounds, offline: boolean): Uint8Array {
   const members = new Map<string, Tagged>([
     ["chain_id", { t: "string", v: chainIdBytes }],
     ["commitment", { t: "string", v: strUtf8(utf8Str(base64urlEncode(commitment))) }],
@@ -1482,11 +1491,14 @@ function canonicalRowBytesFromId(chainIdBytes: Uint8Array, sequence: number, pre
     ["sequence", { t: "int", v: sequence }],
     ["v", { t: "int", v: VERSION }],
   ]);
+  if (offline) members.set("offline", { t: "bool", v: true });
   return jcsEncode({ t: "object", v: members }, b);
 }
 
-function canonicalRowBytes(chainId: string, sequence: number, previousHash: Uint8Array, commitment: Uint8Array, b: Bounds = MAXIMUM_BOUNDS): Uint8Array {
-  return canonicalRowBytesFromId(strUtf8(chainId), sequence, previousHash, commitment, b);
+/** Verified facts and number of marked rows in a major-1 offline range or archive. @category Chains and archives */
+export interface OfflineChainResult<T> {
+  readonly facts: T;
+  readonly offlineCount: number;
 }
 
 /**
@@ -1532,6 +1544,16 @@ function canonicalRowBytes(chainId: string, sequence: number, previousHash: Uint
  * ```
  */
 export function checkChain(chain: ChainInput, expected: ExpectedChain): Result<ChainFacts> {
+  const checked = checkChainRows(chain, expected, false);
+  return checked.ok ? { ok: true, value: checked.value.facts } : checked;
+}
+
+/** Checks a contiguous major-1 range that can contain both marked and unmarked rows. @category Chains and archives */
+export function checkOfflineChain(chain: ChainInput, expected: ExpectedChain): Result<OfflineChainResult<ChainFacts>> {
+  return checkChainRows(chain, expected, true);
+}
+
+function checkChainRows(chain: ChainInput, expected: ExpectedChain, offline: boolean): Result<OfflineChainResult<ChainFacts>> {
   return trying(() => {
     closedShape([chain, expected], [{ fields: { rows: { seq: "bytes" }, chainId: "str", firstSequence: "int", lastSequence: "int", rowCount: "int", previousHash: "bytes", lastHash: "bytes" } }, { fields: { chainId: "str", firstSequence: "int", lastSequence: "int", rowCount: "int", previousHash: "bytes", lastHash: "bytes", bounds: SHAPE_BOUNDS_OPT } }]);
     // The reference resolves Bounds.coerce(expected.bounds) once (consumption_chain.ex check_chain)
@@ -1556,46 +1578,47 @@ export function checkChain(chain: ChainInput, expected: ExpectedChain): Result<C
     // returned facts). Validate equality in BOTH cases so chain.previousHash is never an unverified
     // echo.
     if (!bytesEqual(expected.previousHash, chain.previousHash)) fail("check_chain: previous_hash");
-    let previous = expected.previousHash;
-    let sequence = chain.firstSequence;
-    for (let i = 0; i < chain.rows.length; i++) {
-      const rowBytes = chain.rows[i]!;
-      if (rowBytes.length > resolve(b, "chain_row_bytes" as MaximaKey)) fail(`check_chain: row ${i} bytes`);
-      const row = jsonDecode(rowBytes, b);
-      requireObjectExact(row, ["v", "chain_id", "sequence", "previous", "commitment"], `check_chain row ${i}`);
-      const vV = row.v.get("v")!;
-      if (vV.t !== "int" || vV.v !== VERSION) fail(`check_chain row ${i}: v`);
-      const cidV = row.v.get("chain_id")!;
-      if (cidV.t !== "string" || utf8Str(cidV.v) !== chain.chainId) fail(`check_chain row ${i}: chain_id`);
-      const seqV = row.v.get("sequence")!;
-      if (seqV.t !== "int" || seqV.v !== sequence) fail(`check_chain row ${i}: sequence`);
-      // valid_sequence?: sequence must be strictly positive (> 0). The encode_consumption_entry
-      // producer already rejects sequence < 1, but the raw row stream is untrusted input here, so
-      // reject sequence 0 at verify time too (mirrors consumption_chain.ex:163 valid_sequence?).
-      if (seqV.v < 1) fail(`check_chain row ${i}: sequence positive`);
-      const prevRaw = requireB64urlN(row.v.get("previous"), "previous", 32);
-      if (!bytesEqual(prevRaw, previous)) fail(`check_chain row ${i}: previous link`);
-      const commitmentRaw = requireB64urlN(row.v.get("commitment"), "commitment", 32);
-      // Canonical re-encode: the input row bytes MUST byte-equal the canonical re-encoded form
-      // (mirrors consumption_chain.ex:96 parse_row `encode(entry).bytes == ^bytes`). This rejects
-      // whitespace drift and member-order drift that would otherwise hash to a different chain link.
-      const reEncoded = canonicalRowBytes(chain.chainId, seqV.v, prevRaw, commitmentRaw, b);
-      if (!bytesEqual(reEncoded, rowBytes)) fail(`check_chain row ${i}: canonical`);
-      previous = sha256(ROW_PREFIX, rowBytes);
-      sequence++;
-    }
-    if (!bytesEqual(previous, expected.lastHash)) fail("check_chain: head");
-    return redacted({
+    const { lastHash, offlineCount } = scanChainRows(chain.rows, expected, b, offline);
+    const facts = redacted({
       version: 1 as const, chainId: chain.chainId, firstSequence: chain.firstSequence,
       lastSequence: chain.lastSequence, rowCount: chain.rowCount,
-      // Copy the VERIFIED expected.previousHash (not the caller's chain.previousHash input) into a
-      // fresh Uint8Array so a later mutation of either input buffer does not change the returned
-      // fact (the reference's Elixir binaries are immutable; TS arrays are not). The reference
-      // returns expected.previous_hash; lastHash is freshly computed.
-      previousHash: new Uint8Array(expected.previousHash), lastHash: previous,
+      previousHash: new Uint8Array(expected.previousHash), lastHash,
       verification: "boundary_consistent" as const, trust: "not_evaluated" as const,
     }, "V1.ChainFacts");
+    return { facts, offlineCount };
   });
+}
+
+function scanChainRows(rows: readonly Uint8Array[], expected: ExpectedChain, bounds: Bounds, offline: boolean): { lastHash: Uint8Array; offlineCount: number } {
+  let previous = expected.previousHash;
+  let sequence = expected.firstSequence;
+  let offlineCount = 0;
+  const chainIdBytes = strUtf8(expected.chainId);
+  const fields = ["v", "chain_id", "sequence", "previous", "commitment"];
+  const markedFields = [...fields, "offline"];
+  for (const bytes of rows) {
+    if (bytes.length > resolve(bounds, "chain_row_bytes" as MaximaKey)) fail("chain row: bytes");
+    const row = jsonDecode(bytes, bounds);
+    const marked = offline && row.t === "object" && row.v.has("offline");
+    requireObjectExact(row, marked ? markedFields : fields, "chain row");
+    if (marked) {
+      const marker = row.v.get("offline")!;
+      if (marker.t !== "bool" || !marker.v) fail("chain row: offline marker");
+      offlineCount++;
+    }
+    if (requireInt(row.v.get("v"), "chain row v") !== VERSION) fail("chain row: v");
+    const id = row.v.get("chain_id")!;
+    if (id.t !== "string" || !bytesEqual(id.v, chainIdBytes)) fail("chain row: chain_id");
+    if (requireInt(row.v.get("sequence"), "chain row sequence") !== sequence || sequence < 1) fail("chain row: sequence");
+    const predecessor = requireB64urlN(row.v.get("previous"), "previous", 32);
+    if (!bytesEqual(predecessor, previous)) fail("chain row: previous link");
+    const commitment = requireB64urlN(row.v.get("commitment"), "commitment", 32);
+    if (!bytesEqual(canonicalRowBytesFromId(chainIdBytes, sequence, predecessor, commitment, bounds, marked), bytes)) fail("chain row: canonical");
+    previous = sha256(ROW_PREFIX, bytes);
+    sequence++;
+  }
+  if (!bytesEqual(previous, expected.lastHash)) fail("chain row: head");
+  return { lastHash: previous, offlineCount };
 }
 
 /**
@@ -2476,6 +2499,15 @@ export interface EncodedAnchoredExport {
  * ```
  */
 export function encodeAnchoredExport(input: AnchoredExportInput, expected: ExpectedExport): Result<EncodedAnchoredExport> {
+  return encodeExport(input, expected, false);
+}
+
+/** Frames a major-1 anchored export whose rows may include offline markers. @category Chains and archives */
+export function encodeOfflineAnchoredExport(input: AnchoredExportInput, expected: ExpectedExport): Result<EncodedAnchoredExport> {
+  return encodeExport(input, expected, true);
+}
+
+function encodeExport(input: AnchoredExportInput, expected: ExpectedExport, offline: boolean): Result<EncodedAnchoredExport> {
   return trying(() => {
     closedShape([input, expected], [SHAPE_EXPORT_INPUT, SHAPE_EXPECTED_EXPORT]);
     // Validate inputs BEFORE framing (mirrors anchored_export_codec.ex:33-57 encode →
@@ -2494,9 +2526,9 @@ export function encodeAnchoredExport(input: AnchoredExportInput, expected: Expec
     for (let i = 0; i < expected.transitions.length; i++) {
       requireBoundsEqual(expected.transitions[i]!.bounds, b, `encode_anchored_export: transition ${i} bounds`);
     }
-    const chainRes = checkChain(
+    const chainRes = checkChainRows(
       { rows: input.rows, chainId: expected.chain.chainId, firstSequence: expected.chain.firstSequence, lastSequence: expected.chain.lastSequence, rowCount: expected.chain.rowCount, previousHash: expected.chain.previousHash, lastHash: expected.chain.lastHash },
-      { ...expected.chain, bounds: b },
+      { ...expected.chain, bounds: b }, offline,
     );
     if (!chainRes.ok) fail("encode_anchored_export: rows chain");
     // Gated parses + full signed-field matches (anchored_export_codec.ex:40-52): the
@@ -2999,6 +3031,17 @@ export function verifyKeyTransition(compact: Uint8Array, oldKey: HistoricalPubli
  * ```
  */
 export function verifyAnchoredExport(archived: ArchivedObject, keyChain: HistoricalKeyChain, expected: ExpectedExport): Result<AnchoredExportFacts> {
+  const verified = verifyExport(archived, keyChain, expected, false);
+  return verified.ok ? { ok: true, value: verified.value.facts } : verified;
+}
+
+/** Verifies an offline archive against independently supplied boundaries and historical keys. @category Chains and archives */
+export function verifyOfflineAnchoredExport(archived: ArchivedObject, keyChain: HistoricalKeyChain, expected: ExpectedExport): Result<OfflineChainResult<AnchoredExportFacts>> {
+  return verifyExport(archived, keyChain, expected, true);
+}
+
+function verifyExport(archived: ArchivedObject, keyChain: HistoricalKeyChain, expected: ExpectedExport, offline: boolean,
+  derived?: { digest: Uint8Array; parsed: ParsedArchive }): Result<OfflineChainResult<AnchoredExportFacts>> {
   return trying(() => {
     closedShape([archived, keyChain, expected], [{ fields: { chunks: { seq: "bytes" }, version: "str" } }, { fields: { keys: { seq: SHAPE_HIST_KEY } } }, SHAPE_EXPECTED_EXPORT]);
     // The count ceiling FIRST (even the static-bindings walk ran unbounded caller input before it).
@@ -3096,18 +3139,10 @@ export function verifyAnchoredExport(archived: ArchivedObject, keyChain: Histori
     // Hash the chunks incrementally without joining or spreading them. sha256Concat accepts the
     // array directly, including the maximum 65,796 chunks. Reject a mismatched archive digest
     // before parsing materializes the archive bytes.
-    const digest = sha256Concat(archived.chunks);
+    const digest = derived?.digest ?? sha256Concat(archived.chunks);
     if (!bytesEqual(digest, expected.digest)) fail("verify_anchored_export: digest");
-    // Materialize for parsing ONLY after the digest matches (caller-legitimate, bounded archive).
-    // Loop-build (no spread) for the same V8 arg-ceiling reason.
-    let total = 0;
-    for (const c of archived.chunks) total += c.length;
-    const archive = new Uint8Array(total);
-    let off = 0;
-    for (const c of archived.chunks) { archive.set(c, off); off += c.length; }
-    if (archive.length <= ARCHIVE_PREFIX.length) fail("verify_anchored_export: archive too short");
-    // Parse the archive frames.
-    const parsed = parseArchive(archive, b);
+    // Materialize for parsing only after the caller's expected digest matches.
+    const parsed = derived?.parsed ?? parseChunkedArchive(archived.chunks, b);
     // Header canonical equality.
     const headerMembers = new Map<string, Tagged>([
       ["chain_id", { t: "string", v: strUtf8(expected.chain.chainId) }],
@@ -3149,34 +3184,9 @@ export function verifyAnchoredExport(archived: ArchivedObject, keyChain: Histori
       transitionTime = t.effectiveAt;
     }
     if (!(expected.endAnchor.anchoredAt >= transitionTime)) fail("verify_anchored_export: end chronology");
-    // Re-check every row (REQ1-EXPORT-complete-scan; mirrors check_chain).
-    let previous = expected.chain.previousHash;
-    let sequence = expected.chain.firstSequence;
-    if (expected.chain.firstSequence === 1) {
-      if (!bytesEqual(previous, DEFAULT_HASH)) fail("verify_anchored_export: genesis predecessor");
-    }
     if (parsed.rows.length !== expected.chain.rowCount) fail("verify_anchored_export: row count");
-    for (let i = 0; i < parsed.rows.length; i++) {
-      const rowBytes = parsed.rows[i]!;
-      const row = jsonDecode(rowBytes, b);
-      requireObjectExact(row, ["v", "chain_id", "sequence", "previous", "commitment"], `verify_anchored_export row ${i}`);
-      const vV = row.v.get("v")!;
-      if (vV.t !== "int" || vV.v !== VERSION) fail(`verify_anchored_export row ${i}: v`);
-      const cidV = row.v.get("chain_id")!;
-      if (cidV.t !== "string" || utf8Str(cidV.v) !== expected.chain.chainId) fail(`verify_anchored_export row ${i}: chain_id`);
-      const seqV = row.v.get("sequence")!;
-      if (seqV.t !== "int" || seqV.v !== sequence) fail(`verify_anchored_export row ${i}: sequence`);
-      if (seqV.v < 1) fail(`verify_anchored_export row ${i}: sequence positive`);
-      const prevRaw = requireB64urlN(row.v.get("previous"), "previous", 32);
-      if (!bytesEqual(prevRaw, previous)) fail(`verify_anchored_export row ${i}: previous link`);
-      const commitmentRaw = requireB64urlN(row.v.get("commitment"), "commitment", 32);
-      const reEncoded = canonicalRowBytes(expected.chain.chainId, seqV.v, prevRaw, commitmentRaw, b);
-      if (!bytesEqual(reEncoded, rowBytes)) fail(`verify_anchored_export row ${i}: canonical`);
-      previous = sha256(ROW_PREFIX, rowBytes);
-      sequence++;
-    }
-    if (!bytesEqual(previous, expected.chain.lastHash)) fail("verify_anchored_export: head");
-    return redacted({
+    const { lastHash, offlineCount } = scanChainRows(parsed.rows, expected.chain, b, offline);
+    const facts = redacted({
       version: 1 as const, objectVersion: archived.version, chainId: expected.chain.chainId,
       firstSequence: expected.chain.firstSequence, lastSequence: expected.chain.lastSequence,
       rowCount: expected.chain.rowCount,
@@ -3184,7 +3194,7 @@ export function verifyAnchoredExport(archived: ArchivedObject, keyChain: Histori
       // does not change the returned facts (the reference's Elixir binaries are immutable; TS
       // arrays are not). lastHash/digest are freshly computed, as in checkChain.
       previousHash: new Uint8Array(expected.chain.previousHash),
-      lastHash: previous, digest,
+      lastHash, digest,
       startAnchorId: expected.startAnchor.anchorId, startAnchoredAt: expected.startAnchor.anchoredAt,
       startKeyFingerprint: new Uint8Array(expected.startAnchor.keyFingerprint),
       endAnchorId: expected.endAnchor.anchorId, endAnchoredAt: expected.endAnchor.anchoredAt,
@@ -3193,7 +3203,64 @@ export function verifyAnchoredExport(archived: ArchivedObject, keyChain: Histori
       verification: "anchored_export" as const, trust: "not_evaluated" as const,
       authorization: "not_evaluated" as const,
     }, "V1.AnchoredExportFacts");
+    return { facts, offlineCount };
   });
+}
+
+/** Derives archive boundaries from its header and signatures, then verifies them under the supplied historical keys. @category Chains and archives */
+export function countOfflineEntries(archived: ArchivedObject, keyChain: HistoricalKeyChain, bounds?: Bounds): Result<OfflineChainResult<AnchoredExportFacts>> {
+  const derived = trying(() => {
+    closedShape([archived, keyChain, bounds], [{ fields: { chunks: { seq: "bytes" }, version: "str" } }, { fields: { keys: { seq: SHAPE_HIST_KEY } } }, SHAPE_BOUNDS_OPT]);
+    const b = coerceBounds(bounds ?? MAXIMUM_BOUNDS);
+    validateChunks(archived.chunks, b);
+    const digest = sha256Concat(archived.chunks);
+    const parsed = parseChunkedArchive(archived.chunks, b);
+    const header = jsonDecode(parsed.headerBytes, b);
+    if (header.t !== "object") fail("archive: header object");
+    const chain = {
+      chainId: requireStringOrUri(header.v.get("chain_id"), "chain_id", b),
+      firstSequence: requireInt(header.v.get("first_sequence"), "first_sequence"),
+      lastSequence: requireInt(header.v.get("last_sequence"), "last_sequence"),
+      rowCount: requireInt(header.v.get("row_count"), "row_count"),
+      previousHash: requireB64urlN(header.v.get("previous_hash"), "previous_hash", 32),
+      lastHash: requireB64urlN(header.v.get("last_hash"), "last_hash", 32),
+      bounds: b,
+    };
+    const expected: ExpectedExport = { chain, startAnchor: archiveAnchor(parsed.start, b), endAnchor: archiveAnchor(parsed.end, b),
+      transitions: parsed.transitions.map(bytes => archiveTransition(bytes, b)), digest, objectVersion: archived.version, bounds: b };
+    return { expected, digest, parsed };
+  });
+  if (!derived.ok) return derived;
+  return verifyExport(archived, keyChain, derived.value.expected, true, derived.value);
+}
+
+function archiveAnchor(compact: Uint8Array, bounds: Bounds): ExpectedAnchor {
+  const segments = parseCompact(compact, bounds);
+  const { kid: keyId } = parseAnchorHeader(segments, bounds);
+  const payload = jsonDecode(segments.payloadBytes, bounds);
+  validateAnchorPayload(payload, segments.payloadBytes, bounds);
+  return {
+    keyId, anchorId: requireStringOrUri(payload.v.get("anchor_id"), "anchor_id", bounds),
+    chainId: requireStringOrUri(payload.v.get("chain_id"), "chain_id", bounds),
+    anchoredAt: requireInt(payload.v.get("anchored_at"), "anchored_at"), sequence: requireInt(payload.v.get("sequence"), "sequence"),
+    chainHash: requireB64urlN(payload.v.get("chain_hash"), "chain_hash", 32),
+    keyFingerprint: requireB64urlN(payload.v.get("key_fingerprint"), "key_fingerprint", 32), bounds,
+  };
+}
+
+function archiveTransition(compact: Uint8Array, bounds: Bounds): ExpectedKeyTransition {
+  const segments = parseCompact(compact, bounds);
+  const { kid: currentKeyId } = parseTransitionHeader(segments, bounds);
+  const payload = jsonDecode(segments.payloadBytes, bounds);
+  validateTransitionPayload(payload, segments.payloadBytes, bounds);
+  const next = payload.v.get("to_key_id")!;
+  if (next.t !== "string") fail("archive transition: to_key_id");
+  return {
+    currentKeyId, nextKeyId: utf8Str(next.v), transitionId: requireStringOrUri(payload.v.get("transition_id"), "transition_id", bounds),
+    chainId: requireStringOrUri(payload.v.get("chain_id"), "chain_id", bounds), effectiveAt: requireInt(payload.v.get("effective_at"), "effective_at"),
+    currentKeyFingerprint: requireB64urlN(payload.v.get("from_key_fingerprint"), "from_key_fingerprint", 32),
+    nextKeyFingerprint: requireB64urlN(payload.v.get("to_key_fingerprint"), "to_key_fingerprint", 32), bounds,
+  };
 }
 
 // Anchor-compact verification (shared by verify_historical_anchor + the anchored-export path).
@@ -3289,6 +3356,18 @@ interface ParsedArchive {
   readonly transitions: Uint8Array[];
   readonly rows: Uint8Array[];
   readonly end: Uint8Array;
+}
+
+function parseChunkedArchive(chunks: readonly Uint8Array[], bounds: Bounds): ParsedArchive {
+  let length = 0;
+  for (const chunk of chunks) length += chunk.length;
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return parseArchive(bytes, bounds);
 }
 
 function parseArchive(bytes: Uint8Array, bounds: Bounds): ParsedArchive {

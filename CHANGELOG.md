@@ -16,6 +16,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Verify a holder’s selected permission answer against the session and pending request.
 - Project schema-resolved queries into typed arguments and canonical query artifacts.
 - Check signed consumption records against an independent journal.
+- Encode and verify major-1 offline consumption rows and anchored ranges with authenticated marker counts.
 - Verify major-2 offline grants and read their signed use limits and counter scope.
 - Prepare canonical MCP tool-call artifacts from raw JSON-RPC requests.
 - Fingerprint detached artifact recovery and bind host retention records to verified artifact facts.

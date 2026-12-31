@@ -87,6 +87,10 @@ function queryOutcome(value: unknown): unknown {
 
 // Only profile-declared outcome members are selected. Inputs and modifiers never enter a digest.
 export function expectedOutcome(path: string, file: string, c: Record<string, unknown>): unknown {
+  if (path === catalogue["offline-chain"]) {
+    const expected = c.expected as { verdict: string; offline_count: number };
+    return expected.verdict === "valid" ? expected : { verdict: expected.verdict };
+  }
   if (path === catalogue["query-projection"]) return queryOutcome(c.expected);
   if (path === catalogue["permission-answer"] && file === "digest-cases.json") {
     const members = ["digest", "canonical_request", "preimage"];
