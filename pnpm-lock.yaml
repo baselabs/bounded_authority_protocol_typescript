@@ -22,8 +22,8 @@ importers:
         version: 2.4.0
     devDependencies:
       '@bounded-authority-protocol/signer':
-        specifier: ^2.0.1
-        version: 2.1.0
+        specifier: ^3.0.0
+        version: 3.0.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -69,8 +69,8 @@ importers:
 
 packages:
 
-  '@bounded-authority-protocol/signer@2.1.0':
-    resolution: {integrity: sha512-8aFo2ndhd9zoBMQynSxbIOUJeyYkNICN4KX/I47AtI9FBUOmI4clJuCycvInEfBFRiGS/VeDgSAc7Ro91+L4Zg==}
+  '@bounded-authority-protocol/signer@3.0.0':
+    resolution: {integrity: sha512-P8kJLNylYT/wNXWqjRQ65yNHRZF65iIaMmW4ukI8vImvaFHKzN3FTTr250yqZjoHoV5y+zbWkuIHocHllnvPKQ==}
     engines: {node: '>=22'}
 
   '@cacheable/memory@2.2.0':
@@ -788,7 +788,7 @@ packages:
 
 snapshots:
 
-  '@bounded-authority-protocol/signer@2.1.0':
+  '@bounded-authority-protocol/signer@3.0.0':
     dependencies:
       '@bounded-authority-protocol/verifier': 'link:'
 
