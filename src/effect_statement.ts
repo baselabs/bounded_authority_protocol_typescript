@@ -33,9 +33,19 @@ export interface Statement {
   /** Exact operation name. */
   readonly operation: string;
   /** Bound invocation or grant digest, or recorded request digest. */
-  readonly request: {/** Explicit variant or profile identifier. */ readonly kind: "invocation" | "grant"; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ readonly digest: Uint8Array};
+  readonly request: {
+    /** Explicit variant or profile identifier. */
+    readonly kind: "invocation" | "grant";
+    /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
+    readonly digest: Uint8Array;
+  };
   /** Named operation target and its exact version, or recorded revocation target. */
-  readonly target: {readonly id: string; /** Wire revision or exact opaque object version. */ readonly version: string};
+  readonly target: {
+    /** Application identifier of the target. */
+    readonly id: string;
+    /** Wire revision or exact opaque object version. */
+    readonly version: string;
+  };
   /** Exact preconditions digest, or null when omitted. */
   readonly preconditions: Uint8Array | null;
   /** Purpose for which effect content was signed. */

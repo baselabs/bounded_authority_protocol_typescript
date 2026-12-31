@@ -65,8 +65,8 @@ assert.ok(answer.ok);
 const jwk = passkey.publicKey.export({ format: "jwk" });
 const point = Buffer.concat([Uint8Array.of(4), Buffer.from(jwk.x!, "base64url"), Buffer.from(jwk.y!, "base64url")]);
 const expected: approvalDocument.ExpectedAnswer = {
-  ...ceremony, context, person: "owner-1", rpId, origin, time: 20, separation: "required",
-  credential: { credentialId, person: "owner-1", publicKey: { algorithm: "es256", point }, validFrom: 15, validBefore: 40 },
+  ...ceremony, context, person: "approver-1", rpId, origin, time: 20, separation: "required",
+  credential: { credentialId, person: "approver-1", publicKey: { algorithm: "es256", point }, validFrom: 15, validBefore: 40 },
 };
 const facts = approvalDocument.verifyAnswer(document.value, answer.value, expected);
 assert.ok(facts.ok);

@@ -20,39 +20,181 @@ export type Major = 1 | 2 | 3;
 /** All record kinds and their exact value fields. */
 export interface RecordValues {
   /** Reference to the recorded decision. */
-  decision: { /** Recorded Unix instant in microseconds. */ atUs: number; /** Recorded decision at capture. */ verdict: "allow" | "deny"; reason: string | null; /** Execution state recorded at capture. */ execution: string; /** Completed stage of protocol verification. */ verification: string;
+  decision: {
+    /** Recorded Unix instant in microseconds. */
+    atUs: number;
+    /** Recorded decision at capture. */
+    verdict: "allow" | "deny";
+    /** Recorded reason code, when present. */
+    reason: string | null;
+    /** Execution state recorded at capture. */
+    execution: string;
+    /** Completed stage of protocol verification. */
+    verification: string;
     /** Exact proposed grant payload, or the named grant reference in a record. */
-    grant: string | null; /** Exact invocation digest or recorded invocation reference. */ invocation: string | null; /** Bound invocation or grant digest, or recorded request digest. */ request: Uint8Array | null; /** Recorded binding digest, when present. */ binding: Uint8Array | null;
+    grant: string | null;
+    /** Exact invocation digest or recorded invocation reference. */
+    invocation: string | null;
+    /** Bound invocation or grant digest, or recorded request digest. */
+    request: Uint8Array | null;
+    /** Recorded binding digest, when present. */
+    binding: Uint8Array | null;
     /** Binding type when a binding digest is present. */
-    bindingKind: string | null; /** Presented holder proof bytes or recorded proof digest. */ proof: Uint8Array | null; /** Application format for the bound artifact. */ artifactFormat: string | null;
+    bindingKind: string | null;
+    /** Presented holder proof bytes or recorded proof digest. */
+    proof: Uint8Array | null;
+    /** Application format for the bound artifact. */
+    artifactFormat: string | null;
     /** Verifier identity and time recorded with the decision. */
-    verifier: { /** Verifier package identity recorded at capture. */ package: string; /** Profile identity recorded at verification. */ profile: string; /** Corpus revision recorded at verification. */ corpus: string; /** Build identity recorded at verification. */ build: string; /** Recorded Unix instant in microseconds. */ atUs: number } | null };
+    verifier: {
+      /** Verifier package identity recorded at capture. */
+      package: string;
+      /** Profile identity recorded at verification. */
+      profile: string;
+      /** Corpus revision recorded at verification. */
+      corpus: string;
+      /** Build identity recorded at verification. */
+      build: string;
+      /** Recorded Unix instant in microseconds. */
+      atUs: number;
+    } | null;
+  };
   /** Recorded result of one decision. */
-  outcome: { /** Reference to the recorded decision. */ decision: string; /** Recorded outcome or witness obligation state. */ state: "completed" | "failed" | "indeterminate"; /** Recorded effect state or stated effect text. */ effect: "confirmed" | "not_executed" | "unknown"; /** Recorded Unix instant in microseconds. */ atUs: number };
+  outcome: {
+    /** Reference to the recorded decision. */
+    decision: string;
+    /** Recorded outcome or witness obligation state. */
+    state: "completed" | "failed" | "indeterminate";
+    /** Recorded effect state or stated effect text. */
+    effect: "confirmed" | "not_executed" | "unknown";
+    /** Recorded Unix instant in microseconds. */
+    atUs: number;
+  };
   /** Recorded withdrawal of a grant or issuer key. */
-  revocation: { /** Class of the revocation target. */ targetKind: "grant" | "issuer_key"; /** Named operation target and its exact version, or recorded revocation target. */ target: string; /** Recorded Unix instant in microseconds. */ atUs: number; /** Recorded effective time in microseconds. */ effectiveAtUs: number | null; /** Raw thumbprint of the relevant public key. */ keyFingerprint: Uint8Array | null };
+  revocation: {
+    /** Class of the revocation target. */
+    targetKind: "grant" | "issuer_key";
+    /** Named operation target and its exact version, or recorded revocation target. */
+    target: string;
+    /** Recorded Unix instant in microseconds. */
+    atUs: number;
+    /** Recorded effective time in microseconds. */
+    effectiveAtUs: number | null;
+    /** Raw thumbprint of the relevant public key. */
+    keyFingerprint: Uint8Array | null;
+  };
   /** Recorded link from a decision to a consumption row. */
-  consumption: { /** Reference to the recorded decision. */ decision: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** Recorded consumption sequence. */ sequence: number; /** Referenced anchored segment, when present. */ segment: string | null; /** Recorded evidence commitment, when present. */ commitment: Uint8Array | null };
+  consumption: {
+    /** Reference to the recorded decision. */
+    decision: string;
+    /** Consumption or signing-key chain identifier or verified chain facts. */
+    chain: string;
+    /** Recorded consumption sequence. */
+    sequence: number;
+    /** Referenced anchored segment, when present. */
+    segment: string | null;
+    /** Recorded evidence commitment, when present. */
+    commitment: Uint8Array | null;
+  };
   /** Independent archive boundary and key context. */
-  segment_context: { /** Referenced anchored segment, when present. */ segment: string; /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact source storage version in the segment context. */ objectVersion: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: Omit<ExpectedChain, "bounds">;
+  segment_context: {
+    /** Referenced anchored segment, when present. */
+    segment: string;
+    /** Explicit anchored-export wire major. */
+    major: Major;
+    /** Time or budget unit named by the signed profile. */
+    unit: Unit;
+    /** Exact source storage version in the segment context. */
+    objectVersion: string;
+    /** Consumption or signing-key chain identifier or verified chain facts. */
+    chain: Omit<ExpectedChain, "bounds">;
     /** Independently expected start boundary for the segment. */
-    startAnchor: Omit<ExpectedAnchor, "bounds">; /** Independently expected end boundary for the segment. */ endAnchor: Omit<ExpectedAnchor, "bounds">; /** Expected signed key transitions in chronological order. */ transitions: readonly Omit<ExpectedKeyTransition, "bounds">[];
+    startAnchor: Omit<ExpectedAnchor, "bounds">;
+    /** Independently expected end boundary for the segment. */
+    endAnchor: Omit<ExpectedAnchor, "bounds">;
+    /** Expected signed key transitions in chronological order. */
+    transitions: readonly Omit<ExpectedKeyTransition, "bounds">[];
     /** Historical export keys in rollover order. */
-    keys: readonly HistoricalPublicKey[] };
+    keys: readonly HistoricalPublicKey[];
+  };
   /** Exact signed boundary anchor with its wire major and time unit. */
-  anchor: { /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact signed compact bytes. */ compact: Uint8Array };
+  anchor: {
+    /** Explicit anchored-export wire major. */
+    major: Major;
+    /** Time or budget unit named by the signed profile. */
+    unit: Unit;
+    /** Exact signed compact bytes. */
+    compact: Uint8Array;
+  };
   /** Signed key handover and exact next public key. */
-  key_transition: { /** Explicit anchored-export wire major. */ major: Major; /** Time or budget unit named by the signed profile. */ unit: Unit; /** Exact signed compact bytes. */ compact: Uint8Array; /** Next public key or opaque identifier recorded in the key history. */ nextKey: HistoricalPublicKey };
+  key_transition: {
+    /** Explicit anchored-export wire major. */
+    major: Major;
+    /** Time or budget unit named by the signed profile. */
+    unit: Unit;
+    /** Exact signed compact bytes. */
+    compact: Uint8Array;
+    /** Next public key or opaque identifier recorded in the key history. */
+    nextKey: HistoricalPublicKey;
+  };
   /** Recorded effective time of an archive key handover. */
-  key_epoch: { /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** Recorded effective time in microseconds. */ effectiveAtUs: number; /** Opaque ID of the previous archive key. */ previousKey: string; /** Next public key or opaque identifier recorded in the key history. */ nextKey: string };
+  key_epoch: {
+    /** Consumption or signing-key chain identifier or verified chain facts. */
+    chain: string;
+    /** Recorded effective time in microseconds. */
+    effectiveAtUs: number;
+    /** Opaque ID of the previous archive key. */
+    previousKey: string;
+    /** Next public key or opaque identifier recorded in the key history. */
+    nextKey: string;
+  };
   /** Recorded removal of a specific archived segment. */
-  removal: { /** Referenced anchored segment, when present. */ segment: string; /** Consumption or signing-key chain identifier or verified chain facts. */ chain: string; /** First sequence of the contiguous range. */ firstSequence: number; /** Last sequence of the contiguous range. */ lastSequence: number; /** Number of rows in the range. */ rowCount: number;
+  removal: {
+    /** Referenced anchored segment, when present. */
+    segment: string;
+    /** Consumption or signing-key chain identifier or verified chain facts. */
+    chain: string;
+    /** First sequence of the contiguous range. */
+    firstSequence: number;
+    /** Last sequence of the contiguous range. */
+    lastSequence: number;
+    /** Number of rows in the range. */
+    rowCount: number;
     /** Hash immediately preceding the range. */
-    previousHash: Uint8Array; /** Hash of the final row. */ lastHash: Uint8Array; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Recorded Unix instant in microseconds. */ atUs: number };
+    previousHash: Uint8Array;
+    /** Hash of the final row. */
+    lastHash: Uint8Array;
+    /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
+    digest: Uint8Array;
+    /** Recorded Unix instant in microseconds. */
+    atUs: number;
+  };
   /** A signed receipt for exact part bytes. */
-  witness: { /** Archive part reference in the receipt. */ part: string; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Signed witness instant in microseconds. */ witnessedAtUs: number; /** Exact raw signature bytes supplied by the producer. */ signature: Uint8Array; /** Raw thumbprint of the relevant public key. */ keyFingerprint: Uint8Array; /** Independence class of the witness. */ class: "operator" | "independent" };
+  witness: {
+    /** Archive part reference in the receipt. */
+    part: string;
+    /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
+    digest: Uint8Array;
+    /** Signed witness instant in microseconds. */
+    witnessedAtUs: number;
+    /** Exact raw signature bytes supplied by the producer. */
+    signature: Uint8Array;
+    /** Raw thumbprint of the relevant public key. */
+    keyFingerprint: Uint8Array;
+    /** Independence class of the witness. */
+    class: "operator" | "independent";
+  };
   /** Recorded requirement for an outstanding witness. */
-  witness_obligation: { /** Archive part reference in the receipt. */ part: string; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ digest: Uint8Array; /** Recorded outcome or witness obligation state. */ state: "pending" | "failed"; /** Recorded Unix instant in microseconds. */ atUs: number };
+  witness_obligation: {
+    /** Archive part reference in the receipt. */
+    part: string;
+    /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
+    digest: Uint8Array;
+    /** Recorded outcome or witness obligation state. */
+    state: "pending" | "failed";
+    /** Recorded Unix instant in microseconds. */
+    atUs: number;
+  };
 }
 
 /** Kind of a page of evidence records. */

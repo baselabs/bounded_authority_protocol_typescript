@@ -27,9 +27,22 @@ const witnessDomain = strUtf8("BA-WITNESS\0");
 const generationFields = ["version", "inventory", "assertion", "time", "historyFrom", "runState", "lastCapturedAtUs", "trust"];
 
 /** Verify at a trusted time or at the assertion's signed not-before time. */
-export type Time = "asserted" | { /** Explicit variant or profile identifier. */ readonly kind: "at"; /** Caller-supplied evaluation time. */ readonly now: number };
+export type Time = "asserted" | {
+  /** Explicit variant or profile identifier. */
+  readonly kind: "at";
+  /** Caller-supplied evaluation time. */
+  readonly now: number;
+};
 /** Current state of the last capture run observed in the lineage. */
-export type RunState = { /** Explicit variant or profile identifier. */ readonly kind: "open" | "closed"; /** Opaque capture-run identifier. */ readonly run: string } | { /** Explicit variant or profile identifier. */ readonly kind: "unknown" };
+export type RunState = {
+  /** Explicit variant or profile identifier. */
+  readonly kind: "open" | "closed";
+  /** Opaque capture-run identifier. */
+  readonly run: string;
+} | {
+  /** Explicit variant or profile identifier. */
+  readonly kind: "unknown";
+};
 
 /** Caller-selected trust and lineage context for one inventory assertion. */
 export interface ExpectedGeneration {

@@ -26,12 +26,32 @@ export interface CommandPattern {
   /** Canonical absolute executable path. */
   readonly executable: string;
   /** Exact positional arguments and optional final remainder marker. */
-  readonly arguments: readonly (string | { /** Matches any remainder of the command arguments. */ readonly rest: true })[];
+  readonly arguments: readonly (string | {
+    /** Matches any remainder of the command arguments. */
+    readonly rest: true;
+  })[];
 }
 
 /** A local tool-server command or a normalized remote HTTPS destination. */
-export type ToolServer = { /** Exact configured identifier. */ readonly name: string; /** Canonical local executable path. */ readonly command: string; /** Exact arguments for a local server command. */ readonly args: readonly string[]; /** Empty environment declaration for a local tool server. */ readonly env: readonly [] } |
-  { /** Exact configured identifier. */ readonly name: string; /** Explicit remote tool-server transport. */ readonly type: "http" | "sse"; /** Normalized HTTPS endpoint of a remote tool server. */ readonly url: string; /** Empty header declaration for a remote server. */ readonly headers: readonly [] };
+export type ToolServer = {
+  /** Exact configured identifier. */
+  readonly name: string;
+  /** Canonical local executable path. */
+  readonly command: string;
+  /** Exact arguments for a local server command. */
+  readonly args: readonly string[];
+  /** Empty environment declaration for a local tool server. */
+  readonly env: readonly [];
+} | {
+  /** Exact configured identifier. */
+  readonly name: string;
+  /** Explicit remote tool-server transport. */
+  readonly type: "http" | "sse";
+  /** Normalized HTTPS endpoint of a remote tool server. */
+  readonly url: string;
+  /** Empty header declaration for a remote server. */
+  readonly headers: readonly [];
+};
 
 /** Filesystem, process, network and publication bounds declared by an issuer. */
 export interface SandboxBounds {
@@ -42,7 +62,10 @@ export interface SandboxBounds {
   /** Allowed normalized HTTPS destinations. */
   readonly networkDestinations: readonly string[];
   /** Optional publication broker restriction. */
-  readonly publication?: { /** Normalized HTTPS endpoint of the publication broker. */ readonly broker: string } | null;
+  readonly publication?: {
+    /** Normalized HTTPS endpoint of the publication broker. */
+    readonly broker: string;
+  } | null;
 }
 
 /** Session configuration chosen by the host for containment checking. */

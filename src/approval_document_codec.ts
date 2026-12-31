@@ -83,18 +83,47 @@ export interface Document {
   /** Person who initiated the work, when recorded. */
   readonly initiator: string | null;
   /** Policy revision or parent grant that supplies the basis. */
-  readonly basis: {/** Explicit variant or profile identifier. */ readonly kind: "parent_grant"; readonly id: string} |
-    {/** Explicit variant or profile identifier. */ readonly kind: "authority_profile"; /** Filesystem root or schema path. */ readonly path: string};
+  readonly basis: {
+    /** Explicit variant or profile identifier. */
+    readonly kind: "parent_grant";
+    /** Grant identifier of the parent. */
+    readonly id: string;
+  } | {
+    /** Explicit variant or profile identifier. */
+    readonly kind: "authority_profile";
+    /** Filesystem root or schema path. */
+    readonly path: string;
+  };
   /** Immutable approval policy revision. */
   readonly profileRevision: string;
   /** Exact proposed grant payload, or the named grant reference in a record. */
   readonly grant: Uint8Array;
   /** Effect declarations in the signed grant’s operation order. */
-  readonly effects: readonly ({/** Exact operation name. */ readonly operation: string; /** Explicit variant or profile identifier. */ readonly kind: "absent"} |
-    {/** Exact operation name. */ readonly operation: string; /** Explicit variant or profile identifier. */ readonly kind: "statement"; /** Raw SHA-256 or the profile-specific digest of the bound bytes. */ readonly digest: Uint8Array})[];
+  readonly effects: readonly ({
+    /** Exact operation name. */
+    readonly operation: string;
+    /** Explicit variant or profile identifier. */
+    readonly kind: "absent";
+  } | {
+    /** Exact operation name. */
+    readonly operation: string;
+    /** Explicit variant or profile identifier. */
+    readonly kind: "statement";
+    /** Raw SHA-256 or the profile-specific digest of the bound bytes. */
+    readonly digest: Uint8Array;
+  })[];
   /** One-operation binding or standing cap. */
-  readonly form: {/** Explicit variant or profile identifier. */ readonly kind: "one_operation"; /** Exact invocation digest or recorded invocation reference. */ readonly invocation: Uint8Array} |
-    {/** Explicit variant or profile identifier. */ readonly kind: "standing"; /** Signed ceiling or the standing form’s cap rules. */ readonly cap: Cap | null};
+  readonly form: {
+    /** Explicit variant or profile identifier. */
+    readonly kind: "one_operation";
+    /** Exact invocation digest or recorded invocation reference. */
+    readonly invocation: Uint8Array;
+  } | {
+    /** Explicit variant or profile identifier. */
+    readonly kind: "standing";
+    /** Signed ceiling or the standing form’s cap rules. */
+    readonly cap: Cap | null;
+  };
   /** Exclusive expiry in Unix seconds. */
   readonly expiresAt: number;
 }
@@ -148,8 +177,19 @@ export interface Answer {
 }
 
 /** Trusted ES256 or RS256 passkey public material. */
-export type PublicKey = {/** Algorithm selected independently by the enrolled credential. */ readonly algorithm: "es256"; /** Uncompressed SEC1 P-256 public point. */ readonly point: Uint8Array} |
-  {/** Algorithm selected independently by the enrolled credential. */ readonly algorithm: "rs256"; /** Unsigned RSA modulus in big-endian bytes. */ readonly modulus: Uint8Array; /** RSA public exponent, required to equal 65537. */ readonly exponent: number};
+export type PublicKey = {
+  /** Algorithm selected independently by the enrolled credential. */
+  readonly algorithm: "es256";
+  /** Uncompressed SEC1 P-256 public point. */
+  readonly point: Uint8Array;
+} | {
+  /** Algorithm selected independently by the enrolled credential. */
+  readonly algorithm: "rs256";
+  /** Unsigned RSA modulus in big-endian bytes. */
+  readonly modulus: Uint8Array;
+  /** RSA public exponent, required to equal 65537. */
+  readonly exponent: number;
+};
 
 /** One trusted credential enrolled for a person. */
 export interface Credential {

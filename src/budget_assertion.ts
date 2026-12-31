@@ -116,7 +116,17 @@ export interface LinkFacts {
 }
 
 /** Remaining minor units or the single value-free refusal. */
-export type Headroom = { readonly ok: true; /** Amount returned after applying the verifier’s checks. */ readonly value: number } | { readonly ok: false; readonly error: "exceeded" };
+export type Headroom = {
+  /** The amount fits within the signed cap. */
+  readonly ok: true;
+  /** Minor units left under the cap after the amount. */
+  readonly value: number;
+} | {
+  /** The amount does not fit. */
+  readonly ok: false;
+  /** The only refusal reason. */
+  readonly error: "exceeded";
+};
 
 function nonnegative(value: unknown, bounds: Bounds): asserts value is number {
   integer(value, bounds);

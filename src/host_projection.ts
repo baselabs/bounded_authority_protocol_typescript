@@ -15,8 +15,19 @@ import { strUtf8, utf8Str, type Tagged } from "./json.js";
  * @category Host projection
  */
 export type MemberType = "string" | "boolean" | "integer" | "float" | "decimal" | "ciphertext_digest" |
-  { readonly timestamp: number } | { readonly enum: readonly string[] } |
-  { readonly array: MemberType } | { readonly object: Members };
+  {
+    /** Timestamp with this many fractional second digits. */
+    readonly timestamp: number;
+  } | {
+    /** Closed list of permitted strings. */
+    readonly enum: readonly string[];
+  } | {
+    /** Array whose elements all have this type. */
+    readonly array: MemberType;
+  } | {
+    /** Nested object with its own closed schema. */
+    readonly object: Members;
+  };
 
 /**
  * Presence and type for one declared action-context member.
