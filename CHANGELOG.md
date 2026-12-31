@@ -17,6 +17,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Project schema-resolved queries into typed arguments and canonical query artifacts.
 - Check signed consumption records against an independent journal.
 - Encode and verify major-1 offline consumption rows and anchored ranges with authenticated marker counts.
+- Verify signed evidence inventories, exact parts, key succession, and witness amendments.
 - Build approval documents and verify passkey answers and exact signed effect statements.
 - Verify issuer sandbox bounds, holder-bound session creation, and host enforcement acknowledgments.
 - Verify budget-window allotments, headroom, and successor or equivocation relationships.

@@ -9,7 +9,7 @@ import { publicKeyThumbprintRaw } from "./jwk.js";
 import { acceptablePublicKey, torsionFree, verifyStrict, sha256 } from "./ed25519.js";
 import { boundsNew, coerceBounds, resolve, MAXIMUM_BOUNDS, type Bounds } from "./bounds.js";
 import type { HistoricalPublicKey } from "./v1.js";
-import { redacted, redactedInspection } from "./redact.js";
+import { assertFactFields, redacted, redactedInspection } from "./redact.js";
 import { canonicalSignature, es256VerifyStrict } from "./es256.js";
 import { checkedPublicKeyThumbprintRaw } from "./ec_jwk.js";
 import type { ContentAssertionProducer, ContentAssertionFacts, DecodedContentAssertion, ExpectedContentAssertion, Succession } from "./content_assertion.js";
@@ -293,6 +293,18 @@ export function verifySuccessor(
     successorRelation(previous.value, next.value);
     return {predecessor: previous.value, successor: next.value};
   });
+}
+
+/** @internal */
+export function factsSuccessor(previous: ContentAssertionFacts, next: ContentAssertionFacts, bounds: Bounds): void {
+  for (const facts of [previous, next]) {
+    assertFactFields(facts, ["version", "attestorKeyId", ...IDENTIFIERS, ...DIGESTS, ...TIMES, "gen", "attestorKeyFingerprint", "digest", "verification", "trust"]);
+    assert(facts.version === 1 && facts.verification === "signature_and_window" && facts.trust === "not_evaluated", "assertion facts: markers");
+    validateProducer(facts, bounds);
+    bytes(facts.attestorKeyFingerprint, 32);
+    bytes(facts.digest, 32);
+  }
+  successorRelation(previous, next);
 }
 
 function successorRelation(predecessor: ContentAssertionFacts, successor: ContentAssertionFacts): void {

@@ -214,6 +214,9 @@ export * as approvalDocument from "./approval_document.js";
 /** Signed descriptions of the effects proposed in approval documents. */
 export * as effectStatement from "./effect_statement.js";
 
+/** Signed evidence inventories, parts, segments, and witness amendments. */
+export * as evidenceArchive from "./evidence_archive.js";
+
 /** Typed projection and canonical artifact encoding for schema-resolved queries. */
 export * as queryProjection from "./query_projection.js";
 

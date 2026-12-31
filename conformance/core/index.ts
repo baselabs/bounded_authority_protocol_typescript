@@ -48,4 +48,6 @@ import { core as sessionBounds } from "./session_bounds.js";
 import { core as approvalDocument } from "./approval_document.js";
 import { core as effectStatement } from "./effect_statement.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion, budgetWindow, sessionBounds, approvalDocument, effectStatement];
+import { core as evidenceArchive } from "./evidence_archive.js";
+
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion, budgetWindow, sessionBounds, approvalDocument, effectStatement, evidenceArchive];
