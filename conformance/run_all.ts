@@ -16,5 +16,6 @@ if (BACKEND_ID !== want) {
   process.exit(1);
 }
 console.log(`run_all: BACKEND_ID ${BACKEND_ID}`);
-for (const core of CORES) runCore(core);
-console.log(`run_all: PASS (${CORES.length} corpora, every verdict digest equals the corpus-derived expected digest)`);
+const failed = CORES.filter((core) => !runCore(core)).map((core) => core.corpus);
+if (failed.length > 0) console.error(`run_all: FAIL (${failed.join(", ")})`);
+else console.log(`run_all: PASS (${CORES.length} corpora, every verdict digest equals the corpus-derived expected digest)`);

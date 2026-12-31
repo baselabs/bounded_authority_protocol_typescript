@@ -3,7 +3,8 @@ import { BACKEND_ID } from "../src/index.js";
 import { fsSource } from "./node_source.js";
 import { assertVerdictDigest } from "./certification.js";
 import { CoreAbort, type Core } from "./core/types.js";
-export function runCore(core: Core): void {
+// A disagreement sets a failing exit code and returns false, so a run over many corpora reports them all.
+export function runCore(core: Core): boolean {
   try {
     const source = fsSource(), report = core.run(source);
     const digest = assertVerdictDigest(source, core.dir, report.verdicts);
@@ -13,8 +14,10 @@ export function runCore(core: Core): void {
     }
     for (const line of report.summary) console.log(line);
     console.log(`${core.corpus}: verdict digest ${digest} over ${report.verdicts.length} cases (backend ${BACKEND_ID})`);
+    return true;
   } catch (error) {
     console.error(error instanceof CoreAbort ? `${error.prefix}: ${error.message}` : String(error));
-    process.exit(1);
+    process.exitCode = 1;
+    return false;
   }
 }
