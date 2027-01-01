@@ -1,9 +1,8 @@
 {
   "format": "bap-corpus-source/1",
   "package": "bounded_authority_protocol",
-  "version": null,
-  "checksum": null,
-  "candidate": "dd045a4df720782e1aeae39ddfa830d683f576d2",
+  "version": "2.2.0",
+  "checksum": "38c2956ca99476c48ba7254f60b1b87a2afbd1eaa53297bddd1965320520f211",
   "tree_sha256": "07f990db909d0d60f201334593c5b03676ca687be2bc81b24f5a90f2b5535da0",
   "indexes": {
     "application-profiles/approval-document": "yi8M87P9An2veVqyF-Rr4OjCjBI6qZc-oGJYBx_jNDk",

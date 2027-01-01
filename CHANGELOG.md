@@ -9,7 +9,7 @@ This log records changes to `@bounded-authority-protocol/verifier` for developer
 releases. See the [upgrade guide](docs/how-to/upgrading.md) for migration steps. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.2.0] - 2027-01-01
 
 Existing integrations need no code change. See [From 3.1 to 3.2](docs/how-to/upgrading.md#from-31-to-32).
 
