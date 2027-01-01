@@ -14,6 +14,7 @@
   "holder-custody-attestation": "attestation-profiles/holder-custody-attestation/v1",
   "authenticated-operations": "authenticated-operations",
   "approval-document": "application-profiles/approval-document",
+  "approval-document-v2": "application-profiles/approval-document-v2",
   "consumption-record": "application-profiles/consumption-record",
   "cross-surface": "application-profiles/cross-surface",
   "delegated-grant": "application-profiles/delegated-grant",

@@ -18,10 +18,10 @@ import { decodeGrantPayload as decodePayloadV1, grantSigningInput as signV1, req
 import * as v2 from "./v2.js";
 import * as v3 from "./v3.js";
 
-const protocolBounds = (value?: Bounds) => coerceBounds(value === undefined ? MAXIMUM_BOUNDS : value);
-const b64 = (value: Uint8Array) => utf8Str(base64urlEncode(value));
+export const protocolBounds = (value?: Bounds) => coerceBounds(value === undefined ? MAXIMUM_BOUNDS : value);
+export const b64 = (value: Uint8Array) => utf8Str(base64urlEncode(value));
 const int = (value: number): Tagged => ({ t: "int", v: value });
-function requireApproval(condition: unknown): asserts condition {
+export function requireApproval(condition: unknown): asserts condition {
   assert(condition, "approval document: invalid member or binding");
 }
 function valueOf<T>(result: Result<T>): T {
@@ -252,6 +252,11 @@ export interface AnswerFacts extends Challenge {
 }
 
 const contextKeys = ["domain", "environment", "realm", "application"] as const;
+const documentKeys = ["v", "profile", "context", "requester", "initiator", "basis", "profile_revision",
+  "grant", "effects", "form", "expires_at"];
+export const documentFields = ["context", "requester", "initiator", "basis", "profileRevision", "grant", "effects", "form", "expiresAt"];
+export const expectedAnswerFields = ["context", "caseId", "revision", "slot", "role", "action", "person", "nonce", "rpId", "origin", "time",
+  "separation", "credential"];
 const capKeys = ["window_seconds", "max_count", "sum_path", "max_sum", "distinct_path",
   "max_distinct", "release_on_final_result"];
 const answerKeys = ["nonce", "credentialId", "authenticatorData", "clientDataJson", "signature"];
@@ -435,11 +440,25 @@ function readCap(value: Tagged | undefined, b: Bounds): Cap {
     sumPath: readPath(f.get("sum_path"), maxSum), distinctPath: readPath(f.get("distinct_path"), maxDistinct)};
 }
 
-export function checkedDocument(raw: Uint8Array, b: Bounds): {document: Document; terms: GrantTerms} {
+export interface CheckedDocument {
+  readonly document: Document;
+  readonly terms: GrantTerms;
+}
+
+export function checkedDocument(raw: Uint8Array, b: Bounds): CheckedDocument {
   const f = members(canonical(raw, b));
-  closed(f, ["v", "profile", "context", "requester", "initiator", "basis", "profile_revision",
-    "grant", "effects", "form", "expires_at"]);
-  requireApproval(number(f.get("v")) === 1 && string(f.get("profile")) === DOCUMENT);
+  closed(f, documentKeys);
+  return readDocument(f, 1, b);
+}
+
+export function checkedDocumentV2(raw: Uint8Array, b: Bounds): CheckedDocument & {readonly termsDigest: Uint8Array} {
+  const f = members(canonical(raw, b));
+  closed(f, [...documentKeys, "terms_digest"]);
+  return {...readDocument(f, 2, b), termsDigest: readDigest(f.get("terms_digest"))};
+}
+
+function readDocument(f: ReadonlyMap<string, Tagged>, version: 1 | 2, b: Bounds): CheckedDocument {
+  requireApproval(number(f.get("v")) === version && string(f.get("profile")) === DOCUMENT);
   const grant = jcsEncode(f.get("grant")!, b);
   const terms = grantTerms(grant, b);
   const entries = array(f.get("effects"));
@@ -559,6 +578,38 @@ function contextTag(context: Context): Tagged {
     application: str(context.application)});
 }
 
+export function documentWire(document: Document, version: 1 | 2, b: Bounds): Record<string, Tagged> {
+  const terms = grantTerms(document.grant, b);
+  requireApproval(Array.isArray(document.effects) && document.effects.length === terms.operations.length);
+  record(document.basis);
+  const basis = document.basis;
+  requireApproval(basis.kind === "parent_grant" || basis.kind === "authority_profile");
+  shape(basis, ["kind", basis.kind === "parent_grant" ? "id" : "path"]);
+  record(document.form);
+  const form = document.form;
+  requireApproval(form.kind === "one_operation" || form.kind === "standing");
+  shape(form, ["kind", form.kind === "one_operation" ? "invocation" : "cap"]);
+  const effects = document.effects.map((effect: Document["effects"][number]): Tagged => {
+    record(effect);
+    requireApproval(effect.kind === "absent" || effect.kind === "statement");
+    shape(effect, effect.kind === "absent" ? ["operation", "kind"] : ["operation", "kind", "digest"]);
+    if (effect.kind === "absent") return obj({operation: str(effect.operation), kind: str(effect.kind)});
+    artifactHash(effect.digest);
+    return obj({operation: str(effect.operation), kind: str(effect.kind), digest: str(b64(effect.digest))});
+  });
+  if (form.kind === "one_operation") artifactHash(form.invocation);
+  return {
+    v: int(version), profile: str(DOCUMENT), context: contextTag(document.context), requester: str(document.requester),
+    initiator: document.initiator === null ? {t: "null"} : str(document.initiator),
+    basis: basis.kind === "parent_grant" ? obj({kind: str(basis.kind), id: str(basis.id)}) :
+      obj({kind: str(basis.kind), path: str(basis.path)}),
+    profile_revision: str(document.profileRevision), grant: canonical(document.grant, b), effects: {t: "array", v: effects},
+    form: form.kind === "one_operation" ? obj({kind: str(form.kind), invocation: str(b64(form.invocation))}) :
+      obj({kind: str(form.kind), cap: capTag(form.cap, b)}),
+    expires_at: int(document.expiresAt),
+  };
+}
+
 /**
  * Encodes one complete approval document in canonical bytes.
  * @category Approval documents
@@ -572,39 +623,23 @@ function contextTag(context: Context): Tagged {
 export function encode(document: Document, limits?: Bounds): Result<Uint8Array> {
   return trying(() => {
     const b = protocolBounds(limits);
-    assertFactFields(document, ["context", "requester", "initiator", "basis", "profileRevision", "grant", "effects", "form", "expiresAt"]);
-    const terms = grantTerms(document.grant, b);
-    requireApproval(Array.isArray(document.effects) && document.effects.length === terms.operations.length);
-    record(document.basis);
-    const basis = document.basis;
-    requireApproval(basis.kind === "parent_grant" || basis.kind === "authority_profile");
-    shape(basis, ["kind", basis.kind === "parent_grant" ? "id" : "path"]);
-    record(document.form);
-    const form = document.form;
-    requireApproval(form.kind === "one_operation" || form.kind === "standing");
-    shape(form, ["kind", form.kind === "one_operation" ? "invocation" : "cap"]);
-    const effects = document.effects.map((effect: Document["effects"][number]): Tagged => {
-      record(effect);
-      requireApproval(effect.kind === "absent" || effect.kind === "statement");
-      shape(effect, effect.kind === "absent" ? ["operation", "kind"] : ["operation", "kind", "digest"]);
-      if (effect.kind === "absent") return obj({operation: str(effect.operation), kind: str(effect.kind)});
-      artifactHash(effect.digest);
-      return obj({operation: str(effect.operation), kind: str(effect.kind), digest: str(b64(effect.digest))});
-    });
-    if (form.kind === "one_operation") artifactHash(form.invocation);
-    const encoded = jcsEncode(obj({
-      v: int(1), profile: str(DOCUMENT), context: contextTag(document.context), requester: str(document.requester),
-      initiator: document.initiator === null ? {t: "null"} : str(document.initiator),
-      basis: basis.kind === "parent_grant" ? obj({kind: str(basis.kind), id: str(basis.id)}) :
-        obj({kind: str(basis.kind), path: str(basis.path)}),
-      profile_revision: str(document.profileRevision), grant: canonical(document.grant, b), effects: {t: "array", v: effects},
-      form: form.kind === "one_operation" ? obj({kind: str(form.kind), invocation: str(b64(form.invocation))}) :
-        obj({kind: str(form.kind), cap: capTag(form.cap, b)}),
-      expires_at: int(document.expiresAt),
-    }), b);
+    assertFactFields(document, documentFields);
+    const encoded = jcsEncode(obj(documentWire(document, 1, b)), b);
     checkedDocument(encoded, b);
     return encoded;
   });
+}
+
+export function signingInput({document, terms}: CheckedDocument, kid: string, b: Bounds): SigningInput {
+  keyId(kid, b);
+  const header = signingHeader(terms.version, kid, b);
+  jsonDecode(header, b);
+  requireApproval(header.length <= limit(b, "decoded_segment_bytes"));
+  const protectedSegment = base64urlEncode(header);
+  const payloadSegment = base64urlEncode(document.grant);
+  requireApproval(Math.max(protectedSegment.length, payloadSegment.length, 86) <= limit(b, "encoded_segment_bytes") &&
+    protectedSegment.length + payloadSegment.length + 88 <= limit(b, "compact_bytes") && limit(b, "decoded_segment_bytes") >= 64);
+  return { kind: "grant", protectedSegment, payloadSegment };
 }
 
 /**
@@ -620,16 +655,7 @@ export function encode(document: Document, limits?: Bounds): Result<Uint8Array> 
 export function grantSigningInput(raw: Uint8Array, kid: string, limits?: Bounds): Result<SigningInput> {
   return trying(() => {
     const b = protocolBounds(limits);
-    const {document, terms} = checkedDocument(raw, b);
-    keyId(kid, b);
-    const header = signingHeader(terms.version, kid, b);
-    jsonDecode(header, b);
-    requireApproval(header.length <= limit(b, "decoded_segment_bytes"));
-    const protectedSegment = base64urlEncode(header);
-    const payloadSegment = base64urlEncode(document.grant);
-    requireApproval(Math.max(protectedSegment.length, payloadSegment.length, 86) <= limit(b, "encoded_segment_bytes") &&
-      protectedSegment.length + payloadSegment.length + 88 <= limit(b, "compact_bytes") && limit(b, "decoded_segment_bytes") >= 64);
-    return { kind: "grant", protectedSegment, payloadSegment };
+    return signingInput(checkedDocument(raw, b), kid, b);
   });
 }
 
@@ -731,6 +757,47 @@ function verifySignature(key: PublicKey, message: Uint8Array, signature: Uint8Ar
   return compareBytes(signature, modulus) < 0 && rs256Verify(modulus, message, signature);
 }
 
+export function answerFacts<V extends 1 | 2>(version: V, raw: Uint8Array, {document, terms}: CheckedDocument, answer: Uint8Array,
+  expected: ExpectedAnswer, b: Bounds): Omit<AnswerFacts, "version"> & {readonly version: V} {
+  const assertion = checkedAnswer(answer, b);
+  shape(expected.context, contextKeys);
+  requireApproval(contextKeys.every((name) => document.context[name] === expected.context[name]));
+  const credential = expected.credential;
+  shape(credential, ["credentialId", "person", "publicKey", "validFrom", "validBefore"]);
+  rawRange(credential.credentialId, 1, 1023);
+  requireApproval(equalBytes(assertion.credentialId, credential.credentialId));
+  requireApproval(expected.nonce instanceof Uint8Array && equalBytes(assertion.nonce, expected.nonce));
+  const {person, rpId, origin, time} = expected;
+  for (const value of [person, rpId, origin]) approvalIdentifier(value, b);
+  for (const value of [time, credential.validFrom]) integer(value, b);
+  requireApproval(time < document.expiresAt && credential.validFrom <= time && person === credential.person);
+  if (credential.validBefore !== null) {
+    integer(credential.validBefore, b);
+    requireApproval(time < credential.validBefore);
+  }
+  requireApproval(expected.separation === "not_required" || (expected.separation === "required" &&
+    document.initiator !== null && person !== document.initiator && person !== document.requester));
+  const digest = documentDigest(raw);
+  const inputs: Challenge = {documentDigest: digest, caseId: expected.caseId, revision: expected.revision,
+    role: expected.role, slot: expected.slot, action: expected.action, nonce: expected.nonce};
+  const token = challengeBytes(inputs, b);
+  const client = members(jsonDecode(assertion.clientDataJson, b));
+  const cross = client.get("crossOrigin");
+  requireApproval(string(client.get("type")) === "webauthn.get" && string(client.get("origin")) === origin &&
+    string(client.get("challenge")) === b64(token) && !client.has("topOrigin") && (cross === undefined || (cross.t === "bool" && !cross.v)));
+  const auth = assertion.authenticatorData;
+  const flags = auth[32]!;
+  const backupEligible = (flags & 8) !== 0, backedUp = (flags & 16) !== 0;
+  requireApproval(equalBytes(auth.subarray(0,32), sha256(strUtf8(rpId))) && (flags & 5) === 5 &&
+    (flags & 64) === 0 && (backupEligible || !backedUp) && ((flags & 128) !== 0) === (auth.length > 37));
+  const signatureInput = concatenate(auth, sha256(assertion.clientDataJson));
+  requireApproval(verifySignature(credential.publicKey, signatureInput, assertion.signature));
+  const signCount = new DataView(auth.buffer, auth.byteOffset, auth.byteLength).getUint32(33);
+  return {...inputs, nonce: assertion.nonce, version, context: document.context, person,
+    credentialId: assertion.credentialId, rpId, origin, signCount, backupEligible, backedUp,
+    grantId: terms.grantId, trust: "not_evaluated"};
+}
+
 /**
  * Verifies an approve or refuse answer against an explicitly trusted passkey and ceremony context.
  * @category Approval documents
@@ -743,47 +810,9 @@ function verifySignature(key: PublicKey, message: Uint8Array, signature: Uint8Ar
  */
 export function verifyAnswer(raw: Uint8Array, answer: Uint8Array, expected: ExpectedAnswer): Result<AnswerFacts> {
   return trying(() => {
-    shape(expected, ["context", "caseId", "revision", "slot", "role", "action", "person", "nonce", "rpId", "origin", "time",
-      "separation", "credential"], "bounds");
+    shape(expected, expectedAnswerFields, "bounds");
     const b = protocolBounds(expected.bounds);
-    const {document, terms} = checkedDocument(raw, b);
-    const assertion = checkedAnswer(answer, b);
-    shape(expected.context, contextKeys);
-    requireApproval(contextKeys.every((name) => document.context[name] === expected.context[name]));
-    const credential = expected.credential;
-    shape(credential, ["credentialId", "person", "publicKey", "validFrom", "validBefore"]);
-    rawRange(credential.credentialId, 1, 1023);
-    requireApproval(equalBytes(assertion.credentialId, credential.credentialId));
-    requireApproval(expected.nonce instanceof Uint8Array && equalBytes(assertion.nonce, expected.nonce));
-    const {person, rpId, origin, time} = expected;
-    for (const value of [person, rpId, origin]) approvalIdentifier(value, b);
-    for (const value of [time, credential.validFrom]) integer(value, b);
-    requireApproval(time < document.expiresAt && credential.validFrom <= time && person === credential.person);
-    if (credential.validBefore !== null) {
-      integer(credential.validBefore, b);
-      requireApproval(time < credential.validBefore);
-    }
-    requireApproval(expected.separation === "not_required" || (expected.separation === "required" &&
-      document.initiator !== null && person !== document.initiator && person !== document.requester));
-    const digest = documentDigest(raw);
-    const inputs: Challenge = {documentDigest: digest, caseId: expected.caseId, revision: expected.revision,
-      role: expected.role, slot: expected.slot, action: expected.action, nonce: expected.nonce};
-    const token = challengeBytes(inputs, b);
-    const client = members(jsonDecode(assertion.clientDataJson, b));
-    const cross = client.get("crossOrigin");
-    requireApproval(string(client.get("type")) === "webauthn.get" && string(client.get("origin")) === origin &&
-      string(client.get("challenge")) === b64(token) && !client.has("topOrigin") && (cross === undefined || (cross.t === "bool" && !cross.v)));
-    const auth = assertion.authenticatorData;
-    const flags = auth[32]!;
-    const backupEligible = (flags & 8) !== 0, backedUp = (flags & 16) !== 0;
-    requireApproval(equalBytes(auth.subarray(0,32), sha256(strUtf8(rpId))) && (flags & 5) === 5 &&
-      (flags & 64) === 0 && (backupEligible || !backedUp) && ((flags & 128) !== 0) === (auth.length > 37));
-    const signatureInput = concatenate(auth, sha256(assertion.clientDataJson));
-    requireApproval(verifySignature(credential.publicKey, signatureInput, assertion.signature));
-    const signCount = new DataView(auth.buffer, auth.byteOffset, auth.byteLength).getUint32(33);
-    const facts: AnswerFacts = {...inputs, nonce: assertion.nonce, version: 1, context: document.context, person,
-      credentialId: assertion.credentialId, rpId, origin, signCount, backupEligible, backedUp,
-      grantId: terms.grantId, trust: "not_evaluated"};
+    const facts: AnswerFacts = answerFacts(1, raw, checkedDocument(raw, b), answer, expected, b);
     return redacted(facts, "ApprovalDocument.AnswerFacts");
   });
 }

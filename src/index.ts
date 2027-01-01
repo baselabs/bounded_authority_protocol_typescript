@@ -211,6 +211,9 @@ export * as sessionBounds from "./session_bounds.js";
 /** Passkey approval documents, challenge construction, and verified answers. */
 export * as approvalDocument from "./approval_document.js";
 
+/** Passkey approval documents that also carry the digest of terms the host enforces. */
+export * as approvalDocumentV2 from "./approval_document_v2.js";
+
 /** Signed descriptions of the effects proposed in approval documents. */
 export * as effectStatement from "./effect_statement.js";
 

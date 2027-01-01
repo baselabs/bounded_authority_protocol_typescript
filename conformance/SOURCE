@@ -1,11 +1,13 @@
 {
   "format": "bap-corpus-source/1",
   "package": "bounded_authority_protocol",
-  "version": "2.1.0",
-  "checksum": "065d81b7f6249060cabfd3677cb4713919c2c723dfe3f493f862897571dc90ea",
-  "tree_sha256": "003a856459ae055413232a72899fc7fcbb8741b75b2d22268a8ae27d40c73a93",
+  "version": null,
+  "checksum": null,
+  "candidate": "dd045a4df720782e1aeae39ddfa830d683f576d2",
+  "tree_sha256": "07f990db909d0d60f201334593c5b03676ca687be2bc81b24f5a90f2b5535da0",
   "indexes": {
     "application-profiles/approval-document": "yi8M87P9An2veVqyF-Rr4OjCjBI6qZc-oGJYBx_jNDk",
+    "application-profiles/approval-document-v2": "4tGET2r7_7XJlECf0LmDlkW-tPcm6sxVDkLBKOeJCqY",
     "application-profiles/consumption-record": "y_VURNDs6DNlovRUfCWoHV0p0AAFrIx03tI-2ve1TjQ",
     "application-profiles/cross-surface": "uqZ4HpmN8zm0zexd7jAuFxmn1sXyVgJUzKztPhJ4Olc",
     "application-profiles/delegated-grant": "bC1ToAhA82Kup7V03eswMLDFKqjTtzW3xeTrGnGd188",

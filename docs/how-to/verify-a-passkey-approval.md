@@ -86,5 +86,8 @@ Check approver eligibility, separation and quorum before issuance. A verified `r
 records the refusal. After approval, `grantSigningInput` prepares the issuer header over the
 document's unchanged grant payload.
 
+When the approval must also cover conditions your service enforces outside the grant, follow
+[Approve a grant with host terms](approve-with-host-terms.md).
+
 See the [approval-document specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-approval-document.md)
 and [Verify an evidence archive](verify-an-evidence-archive.md).

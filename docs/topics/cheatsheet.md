@@ -28,6 +28,7 @@ Use this page to choose a verifier entry point for a request, artifact, or diagn
 | Verify a signed HTTP response | `signedResponse.verifyResponse` | pin the expected request, responder, status and body |
 | Verify a selected permission option | `permissionAnswer.checkEnvelope` | pin the pending session, request and option set |
 | Verify a passkey answer | `approvalDocument.verifyAnswer` | use the host's credential and ceremony context |
+| Verify a passkey answer that covers host terms | `approvalDocumentV2.verifyAnswer` | pass the digest of the terms your service stores |
 | Verify an effect statement | `effectStatement.verify` | bind its operation to the assertion digest in the approval document |
 | Verify sandbox and session bindings | `sessionBounds.checkSessionProof`, `sessionBounds.checkEnforcementAcknowledgment` | enforce containment, replay and sandbox policy at the host |
 | Verify offline or delegated use | `offlineGrant.checkEnvelope`, `delegation.checkEnvelope` | reserve every signed counter scope under its audience |

@@ -22,6 +22,17 @@ for supported releases and [Changelog](../../CHANGELOG.md) for release history.
 | 1.x | apply the selector float-zero and producer integral-float changes below |
 | 2.0.x | opt in to the new profiles as needed, then apply the succession migration |
 | 2.1.x | migrate lineage verification to signed compacts and separate expected contexts |
+| 3.1.x | no code change is needed; adopt approval document revision 2 when an approval must cover host terms |
+
+## From 3.1 to 3.2
+
+Update the dependency to `^3.2.0` and run your integration tests. No code change is needed.
+`approvalDocument` keeps its bytes, functions, types and verdicts.
+
+To have a passkey approval cover conditions your service enforces outside the grant, use
+`approvalDocumentV2` for new cases. Follow [Approve a grant with host terms](approve-with-host-terms.md).
+Record the document revision in each case, and keep `approvalDocument` for cases that already use
+revision 1. Each namespace refuses the other revision's documents.
 
 ## From 2.1.x
 

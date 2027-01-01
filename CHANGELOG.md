@@ -9,6 +9,21 @@ This log records changes to `@bounded-authority-protocol/verifier` for developer
 releases. See the [upgrade guide](docs/how-to/upgrading.md) for migration steps. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+Existing integrations need no code change. See [From 3.1 to 3.2](docs/how-to/upgrading.md#from-31-to-32).
+
+### Added
+
+- A passkey approval can cover conditions your service enforces outside the grant. `approvalDocumentV2`
+  puts the digest of your stored terms in the approval document, and refuses the answer and the grant
+  signing input when that digest differs. `approvalDocument` keeps its bytes, functions, types and
+  verdicts. See [Approve a grant with host terms](docs/how-to/approve-with-host-terms.md).
+
+### Changed
+
+- `deniedPublicKeyFingerprints` includes the public fixture keys of approval document revision 2.
+
 ## [3.1.0] - 2026-12-31
 
 ### Added

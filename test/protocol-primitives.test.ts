@@ -55,7 +55,7 @@ test("ES256 helpers convert provider DER bytes for strict verification", () => {
 
 test("published fixture deny set includes retired fingerprints and invalid wire keys", () => {
   const fingerprints = deniedPublicKeyFingerprints();
-  assert.equal(fingerprints.length, 1255);
+  assert.equal(fingerprints.length, 1260);
   assert.deepEqual(fingerprints, [...new Set(fingerprints)].sort());
   assert.ok(fingerprints.every(deniedPublicKeyFingerprint));
   assert.equal(deniedPublicKeyFingerprint("ogRZbCR5KTrPFCAfuYmCMwj0w7Yuk3Lr6YWQWfpkbf0"), true);
