@@ -23,6 +23,20 @@ for supported releases and [Changelog](../../CHANGELOG.md) for release history.
 | 2.0.x | opt in to the new profiles as needed, then apply the succession migration |
 | 2.1.x | migrate lineage verification to signed compacts and separate expected contexts |
 | 3.1.x | no code change is needed; adopt approval document revision 2 when an approval must cover host terms |
+| 3.2.x | no code change is needed unless you lower `anchor_bytes` |
+
+## From 3.2 to 3.3
+
+Update the dependency to `^3.3.0` and run your integration tests. Existing imports, functions and
+types carry forward.
+
+If you pass a lowered `anchor_bytes` limit to `roleAttestation`, a compact longer than that limit is
+now refused. Earlier releases applied only `compact_bytes` there. Raise `anchor_bytes` if your
+attestations need the room.
+
+To verify an issuer or holder role signed with P-256, use `roleAttestationEs256`. See
+[Role attestations](../topics/role-attestations.md). Each namespace refuses the other suite's
+attestations.
 
 ## From 3.1 to 3.2
 

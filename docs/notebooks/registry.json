@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "package": "@bounded-authority-protocol/verifier",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "packages": {
-    "@bounded-authority-protocol/verifier": "3.2.0"
+    "@bounded-authority-protocol/verifier": "3.3.0"
   },
   "notebooks": [
     {
