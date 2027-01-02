@@ -18,7 +18,7 @@ the corpus, tests, or development tooling ships in the npm tarball.
 ## Certified snapshot
 
 <!-- corpus-source:start -->
-Pinned Hex corpus: [bounded_authority_protocol 2.2.0](https://hex.pm/packages/bounded_authority_protocol/2.2.0).
+Candidate corpus: monorepo commit `007815ab853417605fb09bf77be23d8a30638b77`.
 
 | Corpus | Cases |
 |---|---|
@@ -27,11 +27,13 @@ Pinned Hex corpus: [bounded_authority_protocol 2.2.0](https://hex.pm/packages/bo
 | v3 | 292 |
 | local-loopback-http | 44 |
 | role-attestation | 40 |
+| role-attestation-es256 | 256 |
 | content-assertion | 154 |
 | strict-ed25519 | 2410 |
 | string-or-uri | 24 |
 | producer-canonicality | 75 |
 | selector-float-zero | 161 |
+| selector-nesting | 27 |
 | content-assertion-es256 | 223 |
 | action-approval | 331 |
 | holder-custody-attestation | 76 |

@@ -14,7 +14,7 @@ const manifestPaths: readonly string[] = [
   catalogue["session-bounds"],
 ].sort();
 const candidatePins: Readonly<Record<string, string>> = {
-  [catalogue["role-attestation-es256"]]: "5-X70zqMurxl3zYp8sewlAGgIemdvzV6P9dmNcBmTQM",
+  [catalogue["role-attestation-es256"]]: "uVizYhSWaIachDHK3eEcuNZKM4W_MWvfsAs0w4yZyys",
   [catalogue["authenticated-operations"]]: "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",
   [catalogue["content-assertion-es256"]]: "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
   [catalogue["action-approval"]]: "U4S4aA-2dXNgaWxoicXWs7cG6HKO3Mrm3QxcRoqBmmQ",
