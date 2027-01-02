@@ -261,7 +261,8 @@ function runSigningInput(c: FloatZeroCase): Outcome {
   return settle(() => v3.grantSigningInput(producer as v3.GrantProducer), project);
 }
 
-function runEnvelope(c: FloatZeroCase): Outcome {
+export function envelopeVerdict(major: Major, input: Record<string, unknown>, id: string): "valid" | "invalid" {
+  const c = { major, input, id };
   const expected = (c.input.expected ?? abort(`${c.id}: expected`)) as Record<string, unknown>;
   const trusted = (expected.trusted_issuer ?? abort(`${c.id}: trusted_issuer`)) as Record<string, unknown>;
   if (expected.nonce !== undefined) abort(`${c.id}: this corpus carries no nonce`);
@@ -285,15 +286,16 @@ function runEnvelope(c: FloatZeroCase): Outcome {
   const grant = strUtf8(str(c.input, "grant", c.id));
   const proof = strUtf8(str(c.input, "proof", c.id));
   const project = () => ({});
-  if (c.major === 1) return settle(() => v1.checkEnvelope(grant, proof, request), project);
-  if (c.major === 2) return settle(() => v2.checkEnvelope(grant, proof, request), project);
-  return settle(() => v3.checkEnvelope(grant, proof, request), project);
+  const result = c.major === 1 ? settle(() => v1.checkEnvelope(grant, proof, request), project)
+    : c.major === 2 ? settle(() => v2.checkEnvelope(grant, proof, request), project)
+    : settle(() => v3.checkEnvelope(grant, proof, request), project);
+  return result === INVALID ? "invalid" : "valid";
 }
 
 function runCase(c: FloatZeroCase): Outcome {
   if (c.surface === "decode_grant") return runDecode(c);
   if (c.surface === "grant_signing_input") return runSigningInput(c);
-  return runEnvelope(c);
+  return envelopeVerdict(c.major, c.input, c.id) === "valid" ? {} : INVALID;
 }
 
 function projection(outcome: Outcome): string {

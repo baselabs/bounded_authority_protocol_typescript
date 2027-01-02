@@ -73,6 +73,16 @@ export function acceptsCompact(id: string, compact: string): boolean {
   if (id === "ca1") return api.contentAssertion.decodeAssertion(bytes).ok;
   if (id === "role-attestation") return api.roleAttestation.decodeAttestation(bytes).ok;
   if (id === "loopback") return api.decodeLocalLoopbackHttpProof(bytes).ok;
+  if (id === "detached-artifact") return api.detachedArtifact.decodeProof(bytes).ok;
+  if (id === "permission-answer") return api.permissionAnswer.decodeProof(bytes).ok;
+  if (id === "offline-grant") return api.offlineGrant.decodeGrant(bytes).ok;
+  if (id === "delegated-grant") return api.delegation.decodeGrant(bytes).ok;
+  if (id === "holder-custody") return api.holderCustodyAttestation.decodeAttestation(bytes).ok;
+  if (id === "signed-response") return api.signedResponse.decodeResponse(bytes).ok;
+  if (id === "budget-window") return api.budgetWindow.decodeAttestation(bytes).ok;
+  if (id === "budget-assertion") return api.budgetAssertion.decode(bytes).ok;
+  if (id === "session-bounds") return api.sessionBounds.decodeBoundsStatement(bytes).ok;
+  if (id === "enforcement-acknowledgment") return api.sessionBounds.decodeEnforcementAcknowledgment(bytes).ok;
   const [major, artifact] = id.split("-");
   const profile = major === "v1" ? api : major === "v2" ? api.v2 : major === "v3" ? api.v3 : undefined;
   if (profile === undefined) throw new CoreAbort("candidate conformance", `unknown compact profile ${id}`);

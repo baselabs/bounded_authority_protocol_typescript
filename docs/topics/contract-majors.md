@@ -251,5 +251,5 @@ wire contracts. The protocol repository also hosts the
 
 Standalone profiles use different wire types. Select
 [local-loopback proofs](../how-to/local-loopback.md),
-[role attestations](role-attestations.md), [holder custody](holder-custody-attestations.md), or
+[Ed25519 or ES256 role attestations](role-attestations.md), [holder custody](holder-custody-attestations.md), or
 [content assertions and action approval](content-assertions.md) explicitly.

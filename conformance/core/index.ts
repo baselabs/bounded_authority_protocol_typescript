@@ -5,10 +5,12 @@ import { core as v2 } from "./v2.js";
 import { core as v3 } from "./v3.js";
 import { core as localLoopbackHttp } from "./local_loopback_http.js";
 import { core as roleAttestation } from "./role_attestation.js";
+import { core as roleAttestationEs256 } from "./role_attestation_es256.js";
 import { core as contentAssertion } from "./content_assertion.js";
 import { core as strictEd25519, stringOrUri } from "./strict_ed25519.js";
 import { core as producerCanonicality } from "./producer_canonicality.js";
 import { core as selectorFloatZero } from "./selector_float_zero.js";
+import { core as selectorNesting } from "./selector_nesting.js";
 
 import { core as contentAssertionEs256 } from "./content_assertion_es256.js";
 import { core as actionApproval } from "./action_approval.js";
@@ -53,4 +55,4 @@ import { core as evidenceArchive } from "./evidence_archive.js";
 
 import { core as crossSurface } from "./cross_surface.js";
 
-export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion, budgetWindow, sessionBounds, approvalDocument, approvalDocumentV2, effectStatement, evidenceArchive, crossSurface];
+export const CORES: readonly Core[] = [v1, v2, v3, localLoopbackHttp, roleAttestation, roleAttestationEs256, contentAssertion, strictEd25519, stringOrUri, producerCanonicality, selectorFloatZero, selectorNesting, contentAssertionEs256, actionApproval, holderCustodyAttestation, authenticatedOperations, hostProjection, signedResponse, detachedArtifact, toolCallArtifact, holderAdmission, detachedArtifactDigests, offlineGrant, consumptionRecord, queryProjection, permissionAnswer, offlineChain, delegatedGrant, budgetAssertion, budgetWindow, sessionBounds, approvalDocument, approvalDocumentV2, effectStatement, evidenceArchive, crossSurface];

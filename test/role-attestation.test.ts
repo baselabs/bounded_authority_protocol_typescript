@@ -289,6 +289,23 @@ test("role attestation producer validates its inputs fail-closed", () => {
   assert.equal(attestationSigningInput(f.producer).ok, true);
 });
 
+test("all role-attestation operations enforce the inclusive anchor_bytes limit", () => {
+  const f = fixture();
+  const below = boundsNew({ anchor_bytes: f.compact.length - 1 });
+  const exact = boundsNew({ anchor_bytes: f.compact.length });
+  const rejected = { ok: false };
+
+  assert.deepEqual(attestationSigningInput(f.producer, below), rejected);
+  assert.deepEqual(assembleAttestationCompact(f.input, f.signature, below), rejected);
+  assert.deepEqual(decodeAttestation(f.compact, below), rejected);
+  assert.deepEqual(verifyAttestation(f.compact, { ...f.expected, bounds: below }), rejected);
+
+  assert.deepEqual(attestationSigningInput(f.producer, exact), { ok: true, value: f.input });
+  assert.deepEqual(assembleAttestationCompact(f.input, f.signature, exact), { ok: true, value: f.compact });
+  assert.equal(decodeAttestation(f.compact, exact).ok, true);
+  assert.equal(verifyAttestation(f.compact, { ...f.expected, bounds: exact }).ok, true);
+});
+
 test("role attestation producer honors caller bounds on its EMITTED bytes (finding-4 transfer)", () => {
   const f = fixture();
   const longJti = { ...f.producer, jti: "urn:example:attestation:" + "a".repeat(400) };

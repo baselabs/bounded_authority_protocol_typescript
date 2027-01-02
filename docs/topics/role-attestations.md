@@ -7,12 +7,19 @@ group: Topics
 
 This topic explains how to verify issuer and holder roles when enrolling keys.
 
-A role attestation (`bap-role-attestation/1`) is a small signed statement: an attestor key
-says that a subject key, known by a key id, holds the `issuer` or the `holder` role for a
-bounded window. A deployment can use one to publish which keys may issue grants, or to vouch for a
-holder key, without changing any grant. The profile uses major 1's Ed25519 mechanics but its own
-`typ`, `ba+role-attestation`, and no contract-major parses it. Its four functions are in the
-`roleAttestation` namespace. Every sample runs as written on Node.js.
+A role attestation binds a subject key ID and public key to the `issuer` or `holder` role
+for a bounded window. Choose the profile that matches the keys and protected header.
+
+| Namespace | Keys | Protected `typ` |
+|---|---|---|
+| `roleAttestation` | Ed25519, 32 raw bytes | `ba+role-attestation` |
+| `roleAttestationEs256` | P-256, 65 uncompressed SEC1 bytes | `ba+role-attestation-es256` |
+
+Both profiles expose `attestationSigningInput`, `assembleAttestationCompact`, `decodeAttestation`,
+and `verifyAttestation`. Each entry point accepts the selected profile's bytes. The examples
+run on Node.js.
+
+## Verify an Ed25519 role attestation
 
 ```ts
 import assert from "node:assert/strict";
@@ -67,12 +74,53 @@ assert.deepEqual(
 );
 ```
 
+## Verify a P-256 role attestation
+
+Pass the exact `message` bytes from `attestationSigningInput` to your signer. Assembly expects
+a raw 64-byte `r || s` signature in low-S form. Use `v3.normalizeLowS` if the signer returns a
+raw signature whose S value may be high.
+
+```ts
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { roleAttestationEs256, v3 } from "@bounded-authority-protocol/verifier";
+
+function sec1(key: KeyObject): Uint8Array {
+  const { x, y } = key.export({ format: "jwk" });
+  return Buffer.concat([Uint8Array.of(4), Buffer.from(x!, "base64url"), Buffer.from(y!, "base64url")]);
+}
+
+const attestor = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const subject = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const subjectPublicKey = sec1(subject.publicKey);
+const input = roleAttestationEs256.attestationSigningInput({
+  keyId: "root", jti: "role-1", subjectKeyId: "holder-key", subjectPublicKey,
+  role: "holder", notBefore: 100, expiresAt: 200,
+});
+assert.ok(input.ok);
+
+const signature = v3.normalizeLowS(sign("sha256", input.value.message, {
+  key: attestor.privateKey, dsaEncoding: "ieee-p1363",
+}));
+assert.ok(signature.ok);
+const compact = roleAttestationEs256.assembleAttestationCompact(input.value, signature.value);
+assert.ok(compact.ok);
+
+const facts = roleAttestationEs256.verifyAttestation(compact.value, {
+  attestor: { keyId: "root", publicKey: sec1(attestor.publicKey), validFrom: 0, validBefore: 300 },
+  subjectKeyId: "holder-key", subjectPublicKey, now: 150,
+});
+assert.ok(facts.ok);
+assert.equal(facts.value.role, "holder");
+assert.equal(facts.value.trust, "not_evaluated");
+```
+
 ## What `verifyAttestation` checks
 
-- The header is exactly `{alg: "EdDSA", kid, typ: "ba+role-attestation"}` and the payload exactly
-  `{v, jti, key_id, public_key, role, nbf, exp}`, both in canonical JSON (JCS) bytes.
-- The header `kid` equals `expected.attestor.keyId` and the signature verifies under the attestor
-  key (rule S1).
+- The full compact fits both `anchor_bytes` (8,192 bytes by default) and `compact_bytes`.
+- The header is exactly `{alg, kid, typ}` with the algorithm and type of the selected profile.
+  The payload is exactly `{v, jti, key_id, public_key, role, nbf, exp}`. Both use canonical JSON.
+- The header `kid` equals `expected.attestor.keyId` and the signature verifies under the attestor key.
 - The payload's `key_id` equals `expected.subjectKeyId` and its `public_key` equals
   `expected.subjectPublicKey` byte for byte.
 - It is not a self-attestation: the subject's key and key id both differ from the attestor's.
@@ -86,10 +134,11 @@ key is one you trust for this purpose, and what the role permits in your system,
 decisions. `decodeAttestation` parses an attestation without checking its signature or window
 (`verification: "not_evaluated"`), for display only.
 
-The full rules are in the
-[role-attestation profile specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-role-attestation-v1.md).
+See the [Ed25519 specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-role-attestation-v1.md)
+and the [ES256 specification](https://github.com/baselabs/bounded_authority_protocol/blob/main/spec/bap-role-attestation-es256-v1.md)
+for the complete wire rules.
 
-## Reject a role attestation in the grant decoder
+## Decode role claims
 
 ```ts
 import assert from "node:assert/strict";

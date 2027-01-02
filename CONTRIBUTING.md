@@ -25,7 +25,8 @@ pnpm test:permissiveness     # the mutation gate
 pnpm conformance                       # vendored contract-major v1, including its key census
 pnpm conformance:v2                    # vendored contract-major v2
 pnpm conformance:v3                    # vendored contract-major v3
-pnpm conformance:role-attestation      # and the cross-profile legs
+pnpm conformance:role-attestation      # Ed25519 role attestation
+pnpm conformance:role-attestation-es256 # P-256 role attestation and profile separation
 pnpm conformance:content-assertion     # and producer/assembly byte agreement
 pnpm conformance:content-assertion-es256 # P-256 content assertion profile
 pnpm conformance:action-approval        # record, approval, predicates, and rendering
@@ -33,6 +34,7 @@ pnpm conformance:strict-ed25519        # strict-Ed25519 verdicts
 pnpm conformance:local-loopback-http   # local-loopback proof verdicts
 pnpm conformance:producer-canonicality # producer-surface canonicality verdicts
 pnpm conformance:selector-float-zero   # selector float-zero verdicts (decode, producer, envelope)
+pnpm conformance:selector-nesting      # nested selector verdicts across all wire majors
 pnpm test:portable           # unit tests and the mutation gate under --conditions=bap-portable
 pnpm conformance:portable              # every corpus under the portable backend (same verdict digests)
 pnpm typecheck:browser       # src/ under DOM + ES2022, no ambient types

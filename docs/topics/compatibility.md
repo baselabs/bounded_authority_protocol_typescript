@@ -35,7 +35,7 @@ root, and majors 2 and 3 are under `v2` and `v3`.
 |---|---|
 | Verify requests | Major 1 through 3 grants, standard HTTP proofs, staged holder admission, and the major-1 local-loopback profile |
 | Bind supplied bytes | `detachedArtifact`, `toolCallArtifact`, `queryProjection`, `signedResponse`, and `hostProjection` |
-| Attest keys and content | `roleAttestation`, `holderCustodyAttestation`, `contentAssertion`, and `contentAssertionEs256` |
+| Attest keys and content | `roleAttestation`, `roleAttestationEs256`, `holderCustodyAttestation`, `contentAssertion`, and `contentAssertionEs256` |
 | Verify approvals and session intent | `actionApproval`, `approvalDocument`, `approvalDocumentV2`, `permissionAnswer`, `effectStatement`, and `sessionBounds` |
 | Bound offline and delegated use | `offlineGrant`, `delegation`, `budgetAssertion`, and `budgetWindow` |
 | Verify retained evidence | Consumption chains and anchored exports by major, major-1 offline chains, signed consumption records, and `evidenceArchive` |

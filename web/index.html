@@ -203,7 +203,7 @@
       <tr><td><code>verifyHistoricalAnchor</code> / <code>verifyKeyTransition</code></td><td>historical boundary anchors and key rotations</td></tr>
       <tr><td><code>checkChain</code> / <code>verifyAnchoredExport</code></td><td>consumption chains and anchored exports</td></tr>
       <tr><td><code>v2</code> / <code>v3</code> namespaces</td><td>the same surface for contract-major 2 (range selectors) and contract-major 3 (the ES256 suite); each major rejects the others’ bytes</td></tr>
-      <tr><td><code>roleAttestation.verifyAttestation</code></td><td>a role attestation binding a subject key to <code>issuer</code> or <code>holder</code> within the attestor key’s window</td></tr>
+      <tr><td><code>roleAttestation.verifyAttestation</code> / <code>roleAttestationEs256.verifyAttestation</code></td><td>an Ed25519 or P-256 attestation binding a subject key to <code>issuer</code> or <code>holder</code> within the attestor key’s window</td></tr>
       <tr><td><code>contentAssertion.verifyAssertion</code> / <code>verifySuccessor</code></td><td>a content assertion binding an exact content digest and context, and one lineage step between two verified assertions</td></tr>
     </tbody>
   </table>

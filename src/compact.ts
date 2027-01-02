@@ -52,11 +52,16 @@ export function parseCompact(input: Uint8Array, bounds: Bounds = MAXIMUM_BOUNDS)
     signature,
     protectedBytes,
     payloadBytes,
-    signingInput: concat(protectedText, DOTB, payloadText),
+    signingInput: compactSigningInput(protectedText, payloadText),
   };
 }
 
 const DOTB = new Uint8Array([DOT]);
+
+/** @internal */
+export function compactSigningInput(protectedSegment: Uint8Array, payloadSegment: Uint8Array): Uint8Array {
+  return concat(protectedSegment, DOTB, payloadSegment);
+}
 
 // Scan compact structure and bounds before ath/hash computation. The full decode path
 // separately checks base64url canonicality. This scan rejects malformed framing, wrong segment
@@ -95,7 +100,7 @@ function concat(...parts: Uint8Array[]): Uint8Array {
  * @category Canonical bytes
  * @internal
  */
-export type SigningInputKind = "grant" | "proof" | "local_loopback_http_proof" | "boundary_anchor" | "key_transition" | "role_attestation" | "holder_custody_attestation" | "signed_response" | "detached_artifact_proof" | "offline_grant" | "delegated_grant" | "budget_assertion" | "budget_window" | "session_bounds" | "enforcement_acknowledgment" | "permission_answer_proof" | "content_assertion" | "content_assertion_es256";
+export type SigningInputKind = "grant" | "proof" | "local_loopback_http_proof" | "boundary_anchor" | "key_transition" | "role_attestation" | "role_attestation_es256" | "holder_custody_attestation" | "signed_response" | "detached_artifact_proof" | "offline_grant" | "delegated_grant" | "budget_assertion" | "budget_window" | "session_bounds" | "enforcement_acknowledgment" | "permission_answer_proof" | "content_assertion" | "content_assertion_es256";
 
 /**
  * Canonical unpadded-base64url JWS segments for external signing. Sign the exact ASCII
@@ -136,7 +141,7 @@ export function assembleSegments(input: SigningInput, signature: Uint8Array): Re
 /** @internal */
 export function assembleSegmentsEs256(input: SigningInput, signature: Uint8Array): Result<Uint8Array> {
   return trying(() => {
-    const KINDS: SigningInputKind[] = ["grant", "proof", "boundary_anchor", "key_transition", "content_assertion_es256"];
+    const KINDS: SigningInputKind[] = ["grant", "proof", "boundary_anchor", "key_transition", "content_assertion_es256", "role_attestation_es256"];
     if (!KINDS.includes(input.kind)) fail("assemble_segments: kind closed set");
     assert(signature.length === 64, "assemble_segments: signature width 64");
     const sigB64 = base64urlEncode(signature);

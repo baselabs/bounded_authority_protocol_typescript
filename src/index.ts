@@ -92,6 +92,9 @@ export * as v3 from "./v3_facade.js";
  */
 export * as roleAttestation from "./role_attestation.js";
 
+/** The P-256 role-attestation profile, bap-role-attestation-es256/1. */
+export * as roleAttestationEs256 from "./role_attestation_es256.js";
+
 /** Standalone Ed25519 holder custody attestations selected by the caller. */
 export * as holderCustodyAttestation from "./holder_custody_attestation.js";
 

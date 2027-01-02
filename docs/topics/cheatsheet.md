@@ -18,7 +18,7 @@ Use this page to choose a verifier entry point for a request, artifact, or diagn
 | Parse arguments | `jsonDecode(strUtf8(text))` | duplicates refuse; integer and float tags differ |
 | Tighten limits | `boundsNew` | positive ceilings; fixed widths remain fixed |
 | Verify archive | `verifyAnchoredExport` | explicit keys, bounds, boundaries, digest and object version |
-| Verify role | `roleAttestation.verifyAttestation` | host decides enrollment and role policy |
+| Verify a key role | `roleAttestation.verifyAttestation` / `roleAttestationEs256.verifyAttestation` | choose Ed25519 or P-256 explicitly |
 | Verify content | `contentAssertion.verifyAssertion` | exact bytes, schema and attestor policy are host-owned |
 | Verify lineage | `contentAssertion.verifySuccessor` | provide both signed compacts and their expected contexts |
 | Verify an approval | `actionApproval.verifyEddsa` / `actionApproval.verifyEs256` | take the request revision and eligible roles from your own operation |

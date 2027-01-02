@@ -8,16 +8,21 @@ const paths = Object.values(catalogue).sort();
 const manifestPaths: readonly string[] = [
   catalogue.v1, catalogue.v2, catalogue.v3, catalogue["local-loopback-http"],
   catalogue["role-attestation"], catalogue["content-assertion"], catalogue["strict-ed25519"],
-  catalogue["string-or-uri"], catalogue["producer-canonicality"], catalogue["selector-float-zero"],
+  catalogue["string-or-uri"], catalogue["producer-canonicality"], catalogue["selector-float-zero"], catalogue["selector-nesting"],
   catalogue["content-assertion-es256"], catalogue["action-approval"], catalogue["holder-custody-attestation"],
   catalogue["authenticated-operations"], catalogue["detached-artifact"], catalogue["permission-answer"],
   catalogue["session-bounds"],
 ].sort();
 const candidatePins: Readonly<Record<string, string>> = {
+  [catalogue["role-attestation-es256"]]: "5-X70zqMurxl3zYp8sewlAGgIemdvzV6P9dmNcBmTQM",
   [catalogue["authenticated-operations"]]: "fZx10h2AQHKOThzL40bG6Umd3ch0fh0ubNWGhq-YM98",
   [catalogue["content-assertion-es256"]]: "K7Qbj7yfvcAmf3KXbVYoC-BUFCDkwUJBymIvHdBx0Ms",
   [catalogue["action-approval"]]: "U4S4aA-2dXNgaWxoicXWs7cG6HKO3Mrm3QxcRoqBmmQ",
   [catalogue["holder-custody-attestation"]]: "b59Jd5LcqLr3eEuj52ugUHcx54WZhuidhl9fiaBLz6o",
+};
+const frozenPins: Readonly<Record<string, string>> = {
+  ...candidatePins,
+  [catalogue["selector-nesting"]]: "NuupWgTpjYjs0kOpSdWECyjJxkz3Dr9Znj3EsVr-vhc",
 };
 const stop = (message: string): never => { throw new CoreAbort("corpus certification", message); };
 const json = (source: CorpusSource, path: string): Record<string, unknown> => JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(source.read(path))) as Record<string, unknown>;
@@ -148,7 +153,7 @@ export function certifyCorpus(source: CorpusSource, dir: string): Certification 
     if (pins[path] !== indexSha) stop(`${path}/index.json: SOURCE pin mismatch`);
     const index = json(source, `${dir}/index.json`);
     const candidate = Object.hasOwn(candidatePins, path);
-    if (candidate && indexSha !== candidatePins[path]) stop(`${path}/index.json: frozen profile pin mismatch`);
+    if (Object.hasOwn(frozenPins, path) && indexSha !== frozenPins[path]) stop(`${path}/index.json: frozen profile pin mismatch`);
     const files = index.files as {path: string; cases?: number; bytes?: number; sha256?: string; sha256_base64url?: string}[];
     if (!Array.isArray(files) || files.length === 0) stop(`${path}: no indexed files`);
     const declared = ["index.json", ...files.map(f => f.path)];

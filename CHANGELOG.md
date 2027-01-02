@@ -9,6 +9,19 @@ This log records changes to `@bounded-authority-protocol/verifier` for developer
 releases. See the [upgrade guide](docs/how-to/upgrading.md) for migration steps. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Verify [P-256 issuer and holder role attestations](docs/topics/role-attestations.md) through
+  `roleAttestationEs256`.
+- Run the shared nested selector cases for all three wire majors.
+
+### Fixed
+
+- Apply the inclusive `anchor_bytes` limit to Ed25519 role attestations during signing-input
+  production, assembly, decoding, and verification.
+
 ## [3.2.0] - 2027-01-01
 
 Existing integrations need no code change. See [From 3.1 to 3.2](docs/how-to/upgrading.md#from-31-to-32).
