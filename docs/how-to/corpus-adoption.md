@@ -196,8 +196,8 @@ Tests derive the expected SDK digest from the snapshot cases. When the snapshot 
 `index_sha256_base64url`, `case_count`, and `verdict_digest_sha256_base64url`. For the original
 corpora, the count and digest cover the full SDK inventory.
 
-For ES256 content assertions, holder custody attestations, and action approval, the indexes pin
-the full projection as `verdict_sha256` and the Elixir reference projection as
+For ES256 content assertions and role attestations, holder custody attestations, and action
+approval, the indexes pin the full projection as `verdict_sha256` and the Elixir reference projection as
 `elixir_verdict_sha256`, both in lowercase hexadecimal. Both projections use
 `[file + "/" + id, value]` rows. The reference projection excludes action approval's
 `helper-cases.json` and all cases marked `owner: "sdk_helper"`. In these manifest entries,

@@ -7,7 +7,7 @@ export const SNAPSHOT = "priv/conformance";
 const paths = Object.values(catalogue).sort();
 const manifestPaths: readonly string[] = [
   catalogue.v1, catalogue.v2, catalogue.v3, catalogue["local-loopback-http"],
-  catalogue["role-attestation"], catalogue["content-assertion"], catalogue["strict-ed25519"],
+  catalogue["role-attestation"], catalogue["role-attestation-es256"], catalogue["content-assertion"], catalogue["strict-ed25519"],
   catalogue["string-or-uri"], catalogue["producer-canonicality"], catalogue["selector-float-zero"], catalogue["selector-nesting"],
   catalogue["content-assertion-es256"], catalogue["action-approval"], catalogue["holder-custody-attestation"],
   catalogue["authenticated-operations"], catalogue["detached-artifact"], catalogue["permission-answer"],
